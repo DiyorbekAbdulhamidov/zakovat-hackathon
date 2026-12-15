@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#121110">
+<title>CaseCraft — 3D sud zali</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--gold:#D9A44A;--ox:#8E2A24;--night:#121110;--n2:#1C1A17;--nr:#3a352d;--txt:#EDE7DA;--mute:#A79F90;--appH:100vh;
+--serif:Georgia,'Times New Roman',serif;--sans:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--night);color:var(--txt);font:400 16px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none}
+a{color:var(--gold)}
+button,.btn{font:600 15px var(--sans);min-height:44px;min-width:44px;padding:0 16px;border:1px solid var(--txt);background:var(--txt);color:#17140F;cursor:pointer;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button.alt,.btn.alt{background:transparent;color:var(--txt);border-color:#6a6256}
+button.gold,.btn.gold{background:var(--gold);border-color:var(--gold);color:#17140F}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,.btn:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.mono{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+
+#app{position:fixed;left:0;top:0;width:100%;height:var(--appH);display:flex;flex-direction:column}
+header{flex:none;display:flex;align-items:center;gap:12px;padding:8px 14px;padding-top:calc(8px + env(safe-area-inset-top));background:#0e0d0c;border-bottom:1px solid var(--nr);z-index:6}
+.brand{font:400 23px var(--serif);color:var(--txt);text-decoration:none;white-space:nowrap}
+.brand small{font:500 10px var(--mono);letter-spacing:.1em;color:var(--gold);margin-left:6px;vertical-align:middle}
+.stagebox{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+.dots{display:flex;gap:4px;flex:none}
+.dots span{font:600 11px var(--mono);min-width:26px;height:24px;display:grid;place-items:center;border:1px solid var(--nr);border-radius:6px;color:#7F786B}
+.dots span.on{background:var(--gold);color:#17140F;border-color:var(--gold)}
+.dots span.done{color:var(--txt);border-color:#6a6256}
+#stname{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#timer{font:500 15px var(--mono);color:var(--gold);flex:none}
+
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#1a1410}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+#tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);pointer-events:none;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;background:rgba(18,17,16,.86);color:var(--gold);border:1px solid rgba(217,164,74,.7);padding:4px 9px;border-radius:999px;white-space:nowrap;opacity:0;transition:opacity .25s;z-index:2}
+#tag.show{opacity:1}
+#tag.pros{color:#F09A90;border-color:rgba(224,119,109,.7)}#tag.wit{color:#A9CDE4;border-color:rgba(156,193,217,.7)}#tag.you{color:var(--txt);border-color:rgba(237,231,218,.6)}#tag.def{color:#C9C2B4;border-color:#6a6256}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 24px);background:rgba(18,17,16,.92);border:1px dashed #6a6256;color:#D8CFBF;font:500 12px var(--mono);padding:7px 12px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:3;text-align:center}
+#toast.show{opacity:1}
+#case{position:absolute;left:12px;top:12px;width:min(360px,calc(100% - 24px));background:rgba(18,17,16,.9);border:1px solid var(--nr);border-radius:12px;z-index:4;max-height:calc(100% - 24px);overflow:auto}
+#case>button{width:100%;justify-content:space-between;background:transparent;color:var(--txt);border:0;font-size:14px;padding:0 14px}
+#case>button b{color:var(--gold);font-weight:600}
+#casebody{display:none;padding:0 14px 12px;font-size:14px;color:#CFC6B5}
+#casebody p{margin-bottom:8px}
+#case.open #casebody{display:block}
+#case.open>button .ar{transform:rotate(180deg)}
+.role{padding:8px 10px;border:1px solid var(--nr);border-radius:8px;margin-top:4px}.role b{color:var(--gold);font-weight:600}
+#busy{position:absolute;right:12px;top:12px;font:500 12px var(--mono);color:var(--gold);background:rgba(18,17,16,.9);border:1px solid var(--nr);border-radius:8px;padding:7px 10px;z-index:3;display:none}
+#busy.show{display:block}
+
+#panel{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(880px,calc(100% - 28px));max-height:min(52%,460px);display:flex;flex-direction:column;background:rgba(18,17,16,.95);border:1px solid var(--nr);border-radius:16px;z-index:5;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#dlg{flex:1 1 auto;min-height:64px;overflow-y:auto;padding:10px 16px 6px;cursor:pointer}
+.dhead{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+#who{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--gold);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#who.pros{color:#E0776D}#who.wit{color:#9CC1D9}#who.you{color:var(--txt)}
+.dhead button{font-size:13px;padding:0 12px}
+#line{font:400 19px/1.45 var(--serif);min-height:2.9em;white-space:pre-wrap}
+#more{font:500 11px var(--mono);color:#7F786B;text-align:right;min-height:14px;letter-spacing:.05em}
+.ctrl{flex:none;padding:8px 12px 10px;border-top:1px solid var(--nr);background:#0f0e0d}
+#hint{font-size:14px;color:#E6D3A8;margin-bottom:8px;display:flex;gap:8px;align-items:flex-start}
+#hint::before{content:'';flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--gold)}
+#hint:empty{display:none}
+.row{display:flex;gap:8px}
+textarea{flex:1;resize:none;height:52px;font:400 16px var(--sans);background:#1F1D19;color:var(--txt);border:1px solid var(--nr);border-radius:10px;padding:10px 12px;outline:none}
+textarea:disabled{opacity:.55}
+body.turn textarea:not(:disabled){border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,164,74,.16)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.acts:empty{display:none}
+.foot{flex:none;font-size:11.5px;line-height:1.4;color:#8E8678;padding:6px 14px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--nr);background:#0f0e0d}
+
+.modal{position:fixed;inset:0;height:var(--appH);background:rgba(8,7,6,.8);display:none;align-items:center;justify-content:center;z-index:20;padding:14px}
+.modal.show{display:flex}
+.sheet{background:#1A1815;border:1px solid var(--nr);border-radius:16px;max-width:640px;width:100%;max-height:100%;overflow:auto;padding:20px}
+.sheet h1,.sheet h2{font:400 30px/1.1 var(--serif);margin:6px 0 10px}
+.sheet h2{font-size:26px}
+.sheet p{color:#CFC6B5;margin-bottom:10px;font-size:15px}
+.sheet .x{float:right}
+.ppl{list-style:none;margin:10px 0 12px;border-top:1px solid var(--nr)}
+.ppl li{padding:7px 0;border-bottom:1px solid var(--nr);font-size:14px;color:#CFC6B5}
+.ppl b{color:var(--txt);font-weight:600}
+.how{counter-reset:h;list-style:none;margin:6px 0 14px}
+.how li{counter-increment:h;display:flex;gap:10px;font-size:14px;color:#CFC6B5;margin-bottom:6px}
+.how li::before{content:counter(h);flex:none;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#17140F;font:700 12px var(--mono);display:grid;place-items:center}
+.ai{font-size:12.5px;color:#9A9284;border-top:1px solid var(--nr);padding-top:10px;margin-top:12px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#bayList .b{padding:8px 0;border-bottom:1px solid var(--nr);font-size:14px}
+#bayList .b span{display:block;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--gold);margin-bottom:2px}
+#bayList .b.pros span{color:#E0776D}#bayList .b.wit span{color:#9CC1D9}#bayList .b.you span{color:var(--txt)}
+#bayList .b.sys{color:#9A9284;font:12px var(--mono);text-align:center;border-bottom-style:dashed}
+.score{font:400 64px/.9 var(--serif)}.score small{font-size:26px;color:#8E8678}
+.rh{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--nr)}
+.rr{padding:10px 0;border-bottom:1px solid var(--nr);font-size:14px}
+.rr .t{display:flex;justify-content:space-between;gap:8px;color:#CFC6B5}.rr .t b{color:var(--gold);font-weight:600;white-space:nowrap}
+.rr q{display:block;font:400 18px var(--serif);margin:4px 0;color:var(--txt)}
+.rr p{color:#9A9284;margin:0}
+.meta{font:500 13px var(--mono);color:#CFC6B5;margin:12px 0 4px}
+.meta b{color:var(--gold)}
+.fb{margin-top:12px;padding:12px;border:1px solid #5a4a2a;border-radius:10px;background:#211d16}
+.fb p{font-size:13.5px;margin:8px 0 0}
+#fallback .sheet{max-width:460px;text-align:center}
+
+/* Telefon: portret holatda sahna tepada, dialog pastda */
+@media (max-width:820px){
+  header{gap:8px;padding:6px 10px;padding-top:calc(6px + env(safe-area-inset-top))}
+  .brand{font-size:19px}.brand small{display:none}
+  #stname{display:none}
+  .dots span{min-width:22px;height:22px;font-size:10px}
+  #stage{flex:0 0 52%}
+  #panel{position:relative;left:auto;bottom:auto;transform:none;width:100%;max-height:none;flex:1 1 auto;min-height:0;border-radius:0;border-width:1px 0 0;box-shadow:none}
+  #line{font-size:17px}
+  .foot{font-size:10.5px}
+  #case{width:auto;max-width:calc(100% - 24px)}
+  #case>button{min-height:40px;font-size:13px}
+  body.kb #stage{flex-basis:24%}
+  body.kb .foot,body.kb #case{display:none}
+  .sheet{padding:16px}
+  .sheet h1{font-size:26px}
+}
+@media (max-width:820px) and (orientation:landscape){
+  #stage{flex-basis:46%}
+}
+</style>
+<script>
+(function(){
+  function gl(){try{var c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return false}}
+  window.__goText=function(msg,canStay){
+    var f=document.getElementById('fallback');
+    if(f){document.getElementById('fbmsg').textContent=msg;document.getElementById('fbstay').hidden=!canStay;f.classList.add('show')}
+    window.__goTimer=setTimeout(function(){location.href='matn.html'},canStay?7000:3500);
+  };
+  if(!gl()){window.__noGL=true;document.addEventListener('DOMContentLoaded',function(){window.__goText("Qurilmangizda 3D grafika (WebGL) ishlamaydi. Matnli versiyaga o'tkazilmoqda…")})}
+  setTimeout(function(){if(!window.__zalReady&&!window.__noGL)window.__goText("3D sahna yuklanmadi. Matnli versiyaga o'tkazilmoqda…")},20000);
+})();
+</script>
+<script nomodule>location.href='matn.html'</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a class="brand" href="./">CaseCraft<small>3D zal</small></a>
+    <div class="stagebox">
+      <div class="dots" id="dots" aria-label="Bosqichlar"><span>I</span><span>II</span><span>III</span><span>IV</span><span>V</span></div>
+      <span id="stname">Majlis hali boshlanmadi</span>
+    </div>
+    <span id="timer" aria-label="Vaqt">00:00</span>
+  </header>
+
+  <div id="stage">
+    <canvas id="c" aria-label="3D sud zali"></canvas>
+    <div id="tag"></div>
+    <div id="toast" role="status"></div>
+    <div id="busy">…javob yozilmoqda</div>
+    <div id="case">
+      <button id="caseBtn" aria-expanded="false"><span>Ish materiallari · <b>fabula</b></span><span class="ar">▾</span></button>
+      <div id="casebody">
+        <p><b>To'qima o'quv ishi «Davlat — Karimov Sardor».</b></p>
+        <p>Ayblov: «Texnodunyo» do'konidan 5 400 000 so'mlik noutbukni o'g'irlash. Voqea kech soat 19:40 da.</p>
+        <p>Kamerada odamning yuzi ko'rinmaydi. Yagona guvoh — sotuvchi Jasur Aliyev, u sudlanuvchini politsiya ko'rsatgan fotosuratdan «o'xshaydi» deb tanigan.</p>
+        <p>Sudlanuvchi aybiga iqror emas. Noutbuk unda topilmagan.</p>
+        <div class="role">Sizning rolingiz: <b>himoyachi</b>. Maqsad — sudlanuvchining huquqlarini himoya qilish.</div>
+      </div>
+    </div>
+  </div>
+
+  <section id="panel" aria-label="Majlis dialogi">
+    <div id="dlg" title="Matnni tezlatish uchun bosing">
+      <div class="dhead">
+        <span id="who">CaseCraft</span>
+        <button class="alt" id="voiceBtn" hidden aria-pressed="false">Ovoz: o'chiq</button>
+        <button class="alt" id="bayBtn">Bayonnoma</button>
+      </div>
+      <div id="line" aria-live="polite">Majlisni boshlash uchun «Majlisni boshlash» tugmasini bosing.</div>
+      <div id="more"></div>
+    </div>
+    <div class="ctrl">
+      <div id="hint"></div>
+      <div class="row"><textarea id="inp" placeholder="Gapingizni yozing…" disabled></textarea><button id="send" disabled>Yuborish</button></div>
+      <div class="acts" id="acts"></div>
+    </div>
+    <div class="foot">Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas. · <a href="matn.html">Matnli versiya</a></div>
+  </section>
+</div>
+
+<div class="modal show" id="intro" role="dialog" aria-modal="true" aria-labelledby="introT">
+  <div class="sheet">
+    <span class="mono" style="color:var(--gold)">Sud majlisi trenajyori · to'qima o'quv ishi</span>
+    <h1 id="introT">«Davlat — Karimov Sardor»</h1>
+    <p>Siz — <b style="color:var(--gold)">himoyachisiz</b>. «Texnodunyo» do'konidan noutbuk o'g'irlangan. Yagona guvoh sudlanuvchini fotosuratdan «o'xshaydi» deb tanigan, kamerada yuz ko'rinmaydi.</p>
+    <ul class="ppl">
+      <li><b>Raislik qiluvchi</b> — markazda, qora mantiyada</li>
+      <li><b>Prokuror</b> — chap stolda, to'q ko'k formada</li>
+      <li><b>Guvoh Jasur Aliyev</b> — guvoh minbarida, do'kon sotuvchisi</li>
+      <li><b>Sudlanuvchi Karimov Sardor</b> — o'ngda, o'rindiqda</li>
+      <li><b>Siz</b> — o'ng stolda, himoyachi</li>
+    </ul>
+    <ol class="how">
+      <li>Majlis 5 bosqichdan iborat, taxminan 10 daqiqa davom etadi.</li>
+      <li>Pastdagi sariq nuqtali ko'rsatma har doim nima qilishni aytadi.</li>
+      <li>Javobni yozib «Yuborish»ni bosing yoki tayyor tugmalardan birini tanlang.</li>
+      <li>Matnni tezlatish uchun dialog oynasiga bosing. Zalni ko'rish uchun sahnani sudrang.</li>
+    </ol>
+    <div class="btns"><button class="gold" id="startBtn">Majlisni boshlash</button><a class="btn alt" href="matn.html">Matnli versiya</a></div>
+    <p class="ai">Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas.</p>
+  </div>
+</div>
+
+<div class="modal" id="bay" role="dialog" aria-modal="true" aria-labelledby="bayT">
+  <div class="sheet">
+    <button class="alt x" id="bayClose">Yopish</button>
+    <h2 id="bayT">Bayonnoma</h2>
+    <div id="bayList"></div>
+  </div>
+</div>
+
+<div class="modal" id="result" role="dialog" aria-modal="true" aria-labelledby="resT">
+  <div class="sheet" id="resBody"></div>
+</div>
+
+<div class="modal" id="fallback" role="alertdialog" aria-modal="true">
+  <div class="sheet">
+    <h2>CaseCraft</h2>
+    <p id="fbmsg"></p>
+    <div class="btns" style="justify-content:center"><a class="btn gold" href="matn.html">Matnli versiyani ochish</a><button class="alt" id="fbstay" hidden>3D'da qolish</button></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from './vendor/three.module.min.js';
+window.__zalReady = true;
+
+var $ = function (i) { return document.getElementById(i); };
+var inp = $('inp'), send = $('send'), acts = $('acts'), hint = $('hint'), whoEl = $('who'), lineEl = $('line'), dlg = $('dlg');
+
+/* ================= Ekran o'lchami, klaviatura ================= */
+function fitViewport() {
+  var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  document.documentElement.style.setProperty('--appH', Math.round(h) + 'px');
+  if (window.scrollY) window.scrollTo(0, 0);
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', fitViewport); visualViewport.addEventListener('scroll', fitViewport); }
+window.addEventListener('resize', fitViewport); fitViewport();
+inp.addEventListener('focus', function () { document.body.classList.add('kb'); setTimeout(function () { inp.scrollIntoView({ block: 'nearest' }); }, 250); });
+inp.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== inp) document.body.classList.remove('kb'); }, 150); });
+
+$('caseBtn').onclick = function () { var c = $('case'); c.classList.toggle('open'); this.setAttribute('aria-expanded', c.classList.contains('open')); };
+$('fbstay').onclick = function () { clearTimeout(window.__goTimer); $('fallback').classList.remove('show'); };
+
+/* ================= 3D sahna ================= */
+var R, scene, camera, lastT = 0, elapsed = 0, canvas = $('c'), stageEl = $('stage');
+var UP = new THREE.Vector3(0, 1, 0), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
+var figs = {}, spkKey = null, talking = false, halo, gavel, gavelAnim = null;
+var seed = 11; function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+
+var CAM = {
+  all:   [[4.6, 2.3, 3.0], [-0.6, 1.6, -3.2]],
+  judge: [[4.1, 2.3, 2.2], [0, 2.25, -5.2]],
+  pros:  [[4.3, 2.2, 2.7], [-3.0, 1.45, 1.1]],
+  wit:   [[4.2, 2.3, 2.4], [-3.4, 1.8, -3.4]],
+  def:   [[3.7, 2.3, 2.4], [5.6, 1.15, -2.6]]
+};
+var cam = { pos: new THREE.Vector3(5.6, 2.9, 4.6), look: new THREE.Vector3(-0.6, 1.6, -3.2), tPos: new THREE.Vector3(), tLook: new THREE.Vector3(), yaw: 0, pitch: 0, drag: false, last: 0 };
+function camTo(k) { var c = CAM[k] || CAM.all; cam.tPos.set(c[0][0], c[0][1], c[0][2]); cam.tLook.set(c[1][0], c[1][1], c[1][2]); }
+camTo('all');
+
+function ctex(w, h, draw, rx, ry) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(4, R.capabilities.getMaxAnisotropy());
+  if (rx) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); }
+  return t;
+}
+function grain(g, w, h, n, a) {
+  for (var i = 0; i < n; i++) {
+    g.strokeStyle = 'rgba(25,12,5,' + ((a || 0.05) + rnd() * 0.08) + ')'; g.lineWidth = 1 + rnd() * 1.5;
+    var y = rnd() * h; g.beginPath(); g.moveTo(0, y);
+    g.bezierCurveTo(w * 0.3, y + (rnd() - 0.5) * 10, w * 0.6, y + (rnd() - 0.5) * 10, w, y + (rnd() - 0.5) * 6); g.stroke();
+  }
+}
+function texFloor(g, w, h) {
+  g.fillStyle = '#4a2e1a'; g.fillRect(0, 0, w, h);
+  var rows = 8, rh = h / rows;
+  for (var r = 0; r < rows; r++) {
+    var x = -rnd() * 200;
+    while (x < w) {
+      var pw = 150 + rnd() * 170, l = 21 + rnd() * 9;
+      g.fillStyle = 'hsl(' + (22 + rnd() * 9) + ',' + (36 + rnd() * 14) + '%,' + l + '%)'; g.fillRect(x, r * rh, pw, rh);
+      for (var k = 0; k < 6; k++) {
+        g.strokeStyle = 'rgba(20,10,4,' + (0.08 + rnd() * 0.1) + ')'; g.lineWidth = 1 + rnd();
+        var yy = r * rh + 3 + rnd() * (rh - 6); g.beginPath(); g.moveTo(x, yy);
+        g.bezierCurveTo(x + pw * 0.3, yy + (rnd() - 0.5) * 6, x + pw * 0.7, yy + (rnd() - 0.5) * 6, x + pw, yy + (rnd() - 0.5) * 4); g.stroke();
+      }
+      g.fillStyle = 'rgba(10,5,2,.6)'; g.fillRect(x, r * rh, 2, rh); x += pw;
+    }
+    g.fillStyle = 'rgba(10,5,2,.65)'; g.fillRect(0, r * rh, w, 2);
+  }
+}
+function texPanel(g, w, h) {
+  g.fillStyle = '#5e3a22'; g.fillRect(0, 0, w, h); grain(g, w, h, 40);
+  var m = w * 0.1;
+  g.fillStyle = 'rgba(255,220,170,.08)'; g.fillRect(m, m, w - 2 * m, h - 2 * m);
+  g.strokeStyle = 'rgba(20,10,4,.65)'; g.lineWidth = w * 0.03; g.strokeRect(m, m, w - 2 * m, h - 2 * m);
+  g.strokeStyle = 'rgba(255,215,160,.22)'; g.lineWidth = w * 0.012; g.strokeRect(m + w * 0.035, m + w * 0.035, w - 2 * m - w * 0.07, h - 2 * m - w * 0.07);
+}
+function texWood(g, w, h) { g.fillStyle = '#4e2f1b'; g.fillRect(0, 0, w, h); grain(g, w, h, 30, 0.08); }
+function texWall(g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9c8a6c'); gr.addColorStop(1, '#bba987');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 1800; i++) { g.fillStyle = 'rgba(' + (rnd() < 0.5 ? '255,245,225' : '60,45,30') + ',' + (rnd() * 0.06) + ')'; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
+}
+function texMed(g, w) {
+  var c = w / 2;
+  g.fillStyle = '#3a2414'; g.beginPath(); g.arc(c, c, c - 2, 0, 7); g.fill();
+  g.strokeStyle = '#d9a44a'; g.lineWidth = 9; g.beginPath(); g.arc(c, c, c - 12, 0, 7); g.stroke();
+  g.lineWidth = 2.5; g.beginPath(); g.arc(c, c, c - 26, 0, 7); g.stroke();
+  g.strokeStyle = '#e8bd62'; g.fillStyle = '#e8bd62'; g.lineCap = 'round';
+  g.lineWidth = 6; g.beginPath(); g.moveTo(c, c - 58); g.lineTo(c, c + 30); g.stroke();
+  g.beginPath(); g.moveTo(c - 58, c - 40); g.lineTo(c + 58, c - 40); g.stroke();
+  g.beginPath(); g.arc(c, c - 64, 7, 0, 7); g.fill();
+  [-58, 58].forEach(function (dx) {
+    g.lineWidth = 2; g.beginPath(); g.moveTo(c + dx, c - 40); g.lineTo(c + dx - 22, c); g.moveTo(c + dx, c - 40); g.lineTo(c + dx + 22, c); g.stroke();
+    g.beginPath(); g.moveTo(c + dx - 27, c); g.quadraticCurveTo(c + dx, c + 24, c + dx + 27, c); g.closePath(); g.fill();
+  });
+  g.fillRect(c - 30, c + 28, 60, 8);
+  g.font = 'bold 22px Georgia, serif'; g.textAlign = 'center'; g.fillText('ADOLAT', c, c + 66);
+}
+function texBlob(g, w, h) { var r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }
+function texHalo(g, w, h) { var r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(255,214,140,.95)'); r.addColorStop(0.35, 'rgba(255,190,100,.45)'); r.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }
+
+var MC = {};
+function M(hex) { return MC[hex] || (MC[hex] = new THREE.MeshLambertMaterial({ color: hex, flatShading: true })); }
+function add(parent, geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; }
+function box(parent, w, h, d, mat, x, y, z, ry) { var m = add(parent, new THREE.BoxGeometry(w, h, d), mat, x, y, z); if (ry) m.rotation.y = ry; return m; }
+
+/* Statik mebelni material bo'yicha birlashtirish: draw call'lar kam bo'ladi */
+function mergeStatic(root) {
+  root.updateMatrixWorld(true);
+  var byMat = new Map();
+  root.traverse(function (o) { if (o.isMesh) { if (!byMat.has(o.material)) byMat.set(o.material, []); byMat.get(o.material).push(o); } });
+  var out = new THREE.Group();
+  byMat.forEach(function (list, mat) {
+    var P = [], N = [], U = [], n = 0;
+    list.forEach(function (m) {
+      var g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      g.applyMatrix4(m.matrixWorld);
+      P.push(g.attributes.position.array); N.push(g.attributes.normal.array);
+      U.push(g.attributes.uv ? g.attributes.uv.array : new Float32Array(g.attributes.position.count * 2));
+      n += g.attributes.position.count; g.dispose();
+    });
+    function cat(arrs, k) { var r = new Float32Array(n * k), o = 0; arrs.forEach(function (a) { r.set(a, o); o += a.length; }); return r; }
+    var G = new THREE.BufferGeometry();
+    G.setAttribute('position', new THREE.BufferAttribute(cat(P, 3), 3));
+    G.setAttribute('normal', new THREE.BufferAttribute(cat(N, 3), 3));
+    G.setAttribute('uv', new THREE.BufferAttribute(cat(U, 2), 2));
+    G.computeBoundingSphere();
+    out.add(new THREE.Mesh(G, mat));
+  });
+  list = null;
+  return out;
+}
+var list;
+
+function buildRoom() {
+  var room = new THREE.Group();
+  var panelT = ctex(256, 256, texPanel), woodT = ctex(256, 128, texWood, 1, 1);
+  function panelMat(rx, ry) { var t = panelT.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.needsUpdate = true; return new THREE.MeshLambertMaterial({ map: t }); }
+  var mFloor = new THREE.MeshLambertMaterial({ map: ctex(512, 512, texFloor, 5, 5) });
+  var mWall = new THREE.MeshLambertMaterial({ map: ctex(256, 256, texWall, 4, 1) });
+  var mWood = new THREE.MeshLambertMaterial({ map: woodT });
+  var mDark = new THREE.MeshLambertMaterial({ color: 0x3a2312 });
+  var mLeather = new THREE.MeshLambertMaterial({ color: 0x5e1a17 });
+  var mPaper = new THREE.MeshLambertMaterial({ color: 0xf1ece0 });
+  var mBrass = new THREE.MeshLambertMaterial({ color: 0xb8913f, emissive: 0x2a1a05 });
+  var mCeil = new THREE.MeshLambertMaterial({ color: 0x2a1e15 });
+  var mWin = new THREE.MeshBasicMaterial({ color: 0xc9d9e4 });
+  var mBulb = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+  var mWains = panelMat(12, 1), mBench = panelMat(4, 1), mBack = panelMat(4, 3), mTable = panelMat(2, 1), mStand = panelMat(1, 1), mDock = panelMat(2, 1);
+
+  // pol, devorlar, shift
+  var fl = add(room, new THREE.PlaneGeometry(18, 18), mFloor, 0, 0, -1); fl.rotation.x = -Math.PI / 2;
+  var w1 = add(room, new THREE.PlaneGeometry(18, 7), mWall, 0, 3.5, -7);
+  var w2 = add(room, new THREE.PlaneGeometry(18, 7), mWall, -8, 3.5, -1); w2.rotation.y = Math.PI / 2;
+  var w3 = add(room, new THREE.PlaneGeometry(18, 7), mWall, 8, 3.5, -1); w3.rotation.y = -Math.PI / 2;
+  var ce = add(room, new THREE.PlaneGeometry(18, 18), mCeil, 0, 7, -1); ce.rotation.x = Math.PI / 2;
+  box(room, 16, 1.3, 0.12, mWains, 0, 0.65, -6.94);
+  box(room, 0.12, 1.3, 18, mWains, -7.94, 0.65, -1);
+  box(room, 0.12, 1.3, 18, mWains, 7.94, 0.65, -1);
+  box(room, 16, 0.08, 0.18, mDark, 0, 1.33, -6.9);
+  box(room, 0.18, 0.08, 18, mDark, -7.9, 1.33, -1);
+  box(room, 0.18, 0.08, 18, mDark, 7.9, 1.33, -1);
+  // sudya orqasidagi yog'och devor va ustunlar
+  box(room, 7.2, 4.4, 0.16, mBack, 0, 2.2 + 0.6, -6.86);
+  box(room, 0.45, 5.6, 0.32, mWood, -3.8, 2.8, -6.8);
+  box(room, 0.45, 5.6, 0.32, mWood, 3.8, 2.8, -6.8);
+  box(room, 8.2, 0.3, 0.4, mDark, 0, 5.55, -6.8);
+  // derazalar (chap devor)
+  [-4.6, -1.2, 2.2].forEach(function (z) {
+    var wn = add(room, new THREE.PlaneGeometry(1.5, 3.0), mWin, -7.93, 3.4, z); wn.rotation.y = Math.PI / 2;
+    box(room, 0.1, 3.2, 0.12, mDark, -7.9, 3.4, z - 0.8); box(room, 0.1, 3.2, 0.12, mDark, -7.9, 3.4, z + 0.8);
+    box(room, 0.1, 0.12, 1.7, mDark, -7.9, 4.95, z); box(room, 0.16, 0.12, 1.8, mDark, -7.86, 1.85, z);
+    box(room, 0.08, 3.0, 0.05, mDark, -7.9, 3.4, z); box(room, 0.08, 0.05, 1.5, mDark, -7.9, 3.8, z);
+  });
+  // eshik (o'ng devor)
+  box(room, 0.12, 2.6, 1.4, mBack, 7.92, 1.3, -4.6); box(room, 0.16, 0.14, 1.6, mDark, 7.88, 2.65, -4.6);
+  // sudya podiumi va stoli
+  box(room, 7.6, 0.6, 3.0, mDark, 0, 0.3, -5.5);
+  box(room, 7.6, 0.3, 0.6, mWood, 0, 0.15, -3.75);
+  box(room, 6.0, 1.0, 0.18, mBench, 0, 1.1, -4.12);
+  box(room, 6.4, 0.08, 1.1, mDark, 0, 1.64, -4.55);
+  box(room, 0.18, 1.0, 1.0, mBench, -3.0, 1.1, -4.6); box(room, 0.18, 1.0, 1.0, mBench, 3.0, 1.1, -4.6);
+  box(room, 0.95, 1.9, 0.2, mLeather, 0, 2.05, -6.05);
+  box(room, 1.05, 0.12, 0.26, mDark, 0, 3.02, -6.05);
+  box(room, 0.95, 1.6, 0.2, mLeather, -1.6, 1.9, -6.2); box(room, 0.95, 1.6, 0.2, mLeather, 1.6, 1.9, -6.2);
+  box(room, 0.7, 0.02, 0.5, mPaper, 0.4, 1.69, -4.5);
+  // gerbsiz neytral medalyon
+  var med = add(room, new THREE.CircleGeometry(0.75, 40), new THREE.MeshLambertMaterial({ map: ctex(256, 256, texMed), emissive: 0x2a1a08 }), 0, 4.35, -6.76);
+  // guvoh minbari
+  var st = new THREE.Group(); st.position.set(-3.4, 0, -3.4); st.rotation.y = 0.55; room.add(st);
+  box(st, 1.5, 0.3, 1.5, mDark, 0, 0.15, 0);
+  box(st, 1.5, 1.05, 0.08, mStand, 0, 0.825, 0.71);
+  box(st, 0.08, 1.05, 1.5, mStand, -0.71, 0.825, 0); box(st, 0.08, 1.05, 1.5, mStand, 0.71, 0.825, 0);
+  box(st, 1.62, 0.06, 0.16, mDark, 0, 1.38, 0.71);
+  box(st, 0.012, 0.35, 0.012, mDark, 0.25, 1.55, 0.64); add(st, new THREE.SphereGeometry(0.035, 8, 6), mDark, 0.25, 1.74, 0.62);
+  // prokuror stoli
+  var pt = new THREE.Group(); pt.position.set(-3.2, 0, 0.35); pt.rotation.y = 0.35; room.add(pt);
+  box(pt, 2.4, 0.08, 1.0, mDark, 0, 0.78, 0);
+  box(pt, 2.3, 0.7, 0.06, mTable, 0, 0.4, -0.45);
+  box(pt, 0.06, 0.74, 0.9, mWood, -1.15, 0.37, 0); box(pt, 0.06, 0.74, 0.9, mWood, 1.15, 0.37, 0);
+  box(pt, 0.3, 0.015, 0.42, mPaper, 0.4, 0.83, 0.1, 0.2); box(pt, 0.3, 0.015, 0.42, mPaper, -0.3, 0.83, 0.05, -0.1);
+  box(pt, 0.34, 0.06, 0.46, mLeather, 0.9, 0.85, 0.1);
+  // himoyachi stoli (o'yinchi)
+  var dt = new THREE.Group(); dt.position.set(3.25, 0, 0.35); dt.rotation.y = -0.2; room.add(dt);
+  box(dt, 2.4, 0.08, 1.0, mDark, 0, 0.78, 0);
+  box(dt, 2.3, 0.7, 0.06, mTable, 0, 0.4, -0.45);
+  box(dt, 0.06, 0.74, 0.9, mWood, -1.15, 0.37, 0); box(dt, 0.06, 0.74, 0.9, mWood, 1.15, 0.37, 0);
+  box(dt, 0.3, 0.015, 0.42, mPaper, -0.3, 0.83, 0.15, 0.15); box(dt, 0.3, 0.015, 0.42, mPaper, 0.1, 0.83, 0.05, -0.2);
+  box(dt, 0.36, 0.05, 0.48, mLeather, -0.8, 0.84, 0.0, 0.3);
+  // sudlanuvchi o'rindig'i
+  var dk = new THREE.Group(); dk.position.set(5.6, 0, -2.6); room.add(dk);
+  box(dk, 2.0, 0.85, 0.08, mDock, 0, 0.425, 0.9); box(dk, 0.08, 0.85, 1.8, mDock, -1.0, 0.425, 0); box(dk, 0.08, 0.85, 1.8, mDock, 1.0, 0.425, 0);
+  box(dk, 2.1, 0.06, 0.14, mDark, 0, 0.88, 0.9);
+  box(dk, 1.6, 0.08, 0.5, mWood, 0, 0.46, -0.45); box(dk, 1.6, 0.7, 0.08, mWood, 0, 0.8, -0.7);
+  // osma chiroqlar
+  [[-2.6, -2.5], [2.6, -2.5], [0, 0.8]].forEach(function (p) {
+    add(room, new THREE.CylinderGeometry(0.012, 0.012, 1.4, 4), mDark, p[0], 6.3, p[1]);
+    add(room, new THREE.CylinderGeometry(0.22, 0.42, 0.3, 12, 1, true), mBrass, p[0], 5.5, p[1]);
+    add(room, new THREE.SphereGeometry(0.13, 10, 6), mBulb, p[0], 5.38, p[1]);
+  });
+  scene.add(mergeStatic(room));
+
+  // yumshoq soyalar (blob)
+  var blobM = new THREE.MeshBasicMaterial({ map: ctex(64, 64, texBlob), transparent: true, depthWrite: false });
+  [[-3.2, 0.35, 3.0, 1.6], [3.25, 0.35, 3.0, 1.6], [-3.4, -3.4, 2.0, 2.0], [5.6, -2.6, 2.4, 2.2], [0, -3.8, 8.0, 1.6]].forEach(function (b) {
+    var s = add(scene, new THREE.PlaneGeometry(b[2], b[3]), blobM, b[0], 0.012, b[1]); s.rotation.x = -Math.PI / 2;
+  });
+}
+
+var GEO;
+function initGeo() {
+  GEO = {
+    head: new THREE.IcosahedronGeometry(0.14, 1), eye: new THREE.SphereGeometry(0.021, 6, 4), brow: new THREE.BoxGeometry(0.06, 0.013, 0.014),
+    nose: new THREE.ConeGeometry(0.024, 0.06, 4), mouth: new THREE.BoxGeometry(0.064, 0.014, 0.012),
+    hair: new THREE.SphereGeometry(0.152, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), neck: new THREE.CylinderGeometry(0.05, 0.06, 0.14, 6),
+    torso: new THREE.CylinderGeometry(0.2, 0.22, 0.64, 8), robe: new THREE.CylinderGeometry(0.22, 0.44, 1.3, 9),
+    sh: new THREE.CylinderGeometry(0.075, 0.075, 0.52, 8), arm: new THREE.CylinderGeometry(0.058, 0.05, 0.54, 6), hand: new THREE.IcosahedronGeometry(0.055, 0),
+    leg: new THREE.CylinderGeometry(0.08, 0.068, 0.84, 6), shoe: new THREE.BoxGeometry(0.12, 0.07, 0.25), sm: new THREE.BoxGeometry(1, 1, 1)
+  };
+}
+function bx(parent, w, h, d, mat, x, y, z) { var m = add(parent, GEO.sm, mat, x, y, z); m.scale.set(w, h, d); return m; }
+function figure(o) {
+  var g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  var cloth = M(o.cloth), skin = M(o.skin), dark = M(0x1b1512), hairM = M(o.hair);
+  if (o.robe) add(body, GEO.robe, cloth, 0, 0.85, 0);
+  else {
+    add(body, GEO.torso, cloth, 0, 1.18, 0);
+    [-1, 1].forEach(function (s) { add(g, GEO.leg, M(o.legs || 0x24211d), s * 0.1, 0.42, 0); add(g, GEO.shoe, dark, s * 0.1, 0.035, 0.05); });
+  }
+  var sh = add(body, GEO.sh, cloth, 0, 1.44, 0); sh.rotation.z = Math.PI / 2;
+  add(body, GEO.neck, skin, 0, 1.53, 0);
+  var head = new THREE.Group(); head.position.set(0, 1.58, 0); body.add(head);
+  add(head, GEO.head, skin, 0, 0.12, 0);
+  var hair = add(head, GEO.hair, hairM, 0, 0.135, -0.018); hair.rotation.x = -0.42; hair.scale.set(1.02, o.hairH || 1, 1.02);
+  var eyes = [];
+  [-1, 1].forEach(function (s) { eyes.push(add(head, GEO.eye, dark, s * 0.05, 0.135, 0.122)); add(head, GEO.brow, hairM, s * 0.052, 0.178, 0.124); });
+  var nose = add(head, GEO.nose, skin, 0, 0.1, 0.14); nose.rotation.x = Math.PI / 2;
+  var mouth = add(head, GEO.mouth, M(0x5a2620), 0, 0.045, 0.124);
+  var arms = [];
+  [-1, 1].forEach(function (s) {
+    var p = new THREE.Group(); p.position.set(s * 0.27, 1.44, 0); body.add(p);
+    add(p, GEO.arm, cloth, 0, -0.27, 0); add(p, GEO.hand, skin, 0, -0.56, 0);
+    p.rotation.z = s * 0.1; p.rotation.x = o.armX || 0; arms.push(p);
+  });
+  if (o.extra) o.extra(body, head);
+  return { g: g, body: body, head: head, mouth: mouth, eyes: eyes, arms: arms, armX: o.armX || 0, talk: 0, phase: rnd() * 6, blink: 1 + rnd() * 3, label: o.label };
+}
+function faceTo(f, x, z) { f.g.rotation.y = Math.atan2(x - f.g.position.x, z - f.g.position.z); }
+
+function buildPeople() {
+  initGeo();
+  var white = M(0xf2efe8), gold = M(0xc9a24a);
+  // Raislik qiluvchi — qora mantiya
+  var J = figure({ cloth: 0x15130f, skin: 0xd2a07a, hair: 0x8f8a82, robe: true, armX: -1.0, label: 'Raislik qiluvchi',
+    extra: function (b, h) { bx(b, 0.17, 0.1, 0.03, white, 0, 1.47, 0.2); bx(h, 0.15, 0.012, 0.01, M(0x1b1512), 0, 0.137, 0.142); } });
+  J.g.position.set(0, 0.86, -5.3); scene.add(J.g); figs.judge = J;
+  // Prokuror — to'q ko'k forma
+  var P = figure({ cloth: 0x1d2c4d, legs: 0x1a2440, skin: 0xc8905f, hair: 0x2a1c14, armX: -0.55, label: 'Prokuror',
+    extra: function (b) { bx(b, 0.13, 0.025, 0.17, gold, -0.27, 1.52, 0); bx(b, 0.13, 0.025, 0.17, gold, 0.27, 1.52, 0); bx(b, 0.09, 0.17, 0.02, white, 0, 1.4, 0.205); bx(b, 0.035, 0.16, 0.022, M(0x6e1d1d), 0, 1.38, 0.212); } });
+  P.g.position.set(-3.05, 0, 1.15); faceTo(P, 0.8, -1.8); scene.add(P.g); figs.pros = P;
+  // Guvoh Jasur Aliyev — do'kon sotuvchisi (fartuk, nishon)
+  var W = figure({ cloth: 0xe6e1d6, legs: 0x2c3440, skin: 0xdcae85, hair: 0x15100c, armX: -0.25, label: 'Guvoh · Jasur Aliyev',
+    extra: function (b) { bx(b, 0.37, 0.62, 0.03, M(0xc8602a), 0, 1.1, 0.215); bx(b, 0.09, 0.045, 0.012, white, 0.085, 1.3, 0.235); bx(b, 0.02, 0.3, 0.02, M(0xc8602a), -0.12, 1.5, 0.19); bx(b, 0.02, 0.3, 0.02, M(0xc8602a), 0.12, 1.5, 0.19); } });
+  W.g.position.set(-3.4, 0.3, -3.35); faceTo(W, 2.5, 0.8); scene.add(W.g); figs.wit = W;
+  // Sudlanuvchi Karimov Sardor — o'tirgan holda
+  var D = figure({ cloth: 0x5a5e63, legs: 0x2a2d33, skin: 0xc49067, hair: 0x120d0a, armX: -0.7, hairH: 0.85, label: 'Sudlanuvchi · Karimov Sardor',
+    extra: function (b) { bx(b, 0.34, 0.13, 0.13, M(0x4c5055), 0, 1.5, -0.17); } });
+  D.g.position.set(5.6, -0.42, -2.75); faceTo(D, 0.5, -1.0); scene.add(D.g); figs.def = D;
+  // Himoyachi (siz) — kamera shu odamning yelkasi ortida
+  var Y = figure({ cloth: 0x26221e, legs: 0x1f1c19, skin: 0xd6a57e, hair: 0x241811, armX: -0.6, label: 'Himoyachi (siz)',
+    extra: function (b) { bx(b, 0.09, 0.15, 0.02, white, 0, 1.4, 0.205); } });
+  Y.g.position.set(3.3, 0, 1.25); faceTo(Y, -0.3, -4.5); scene.add(Y.g); figs.you = Y;
+
+  // bolg'a va taglik
+  var dark = M(0x2b1a0e), brass = M(0xb8913f);
+  add(scene, new THREE.CylinderGeometry(0.1, 0.11, 0.04, 14), dark, -0.78, 1.7, -4.55);
+  gavel = new THREE.Group(); gavel.position.set(-0.36, 1.76, -4.55); scene.add(gavel);
+  var hd = add(gavel, new THREE.CylinderGeometry(0.045, 0.045, 0.17, 10), dark, -0.42, 0, 0); hd.rotation.x = Math.PI / 2;
+  add(gavel, new THREE.CylinderGeometry(0.047, 0.047, 0.02, 10), brass, -0.42, 0, 0.06).rotation.x = Math.PI / 2;
+  add(gavel, new THREE.CylinderGeometry(0.047, 0.047, 0.02, 10), brass, -0.42, 0, -0.06).rotation.x = Math.PI / 2;
+  add(gavel, new THREE.CylinderGeometry(0.014, 0.016, 0.42, 6), dark, -0.2, 0, 0).rotation.z = Math.PI / 2;
+
+  var sm = new THREE.SpriteMaterial({ map: ctex(128, 128, texHalo), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  halo = new THREE.Sprite(sm); halo.scale.set(0.95, 0.95, 1); scene.add(halo);
+}
+
+function initScene() {
+  R = new THREE.WebGLRenderer({ canvas: canvas, antialias: !matchMedia('(pointer:coarse)').matches, powerPreference: 'high-performance' });
+  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x1a1410); scene.fog = new THREE.Fog(0x1a1410, 13, 26);
+  camera = new THREE.PerspectiveCamera(50, 1, 0.1, 60);
+  scene.add(new THREE.HemisphereLight(0xffe4bd, 0x3b2616, 1.5));
+  var sun = new THREE.DirectionalLight(0xffd7a8, 1.5); sun.position.set(-6, 8, 3); scene.add(sun);
+  var fill = new THREE.DirectionalLight(0xffb56b, 0.55); fill.position.set(5, 4, 6); scene.add(fill);
+  var lamp = new THREE.PointLight(0xffc27a, 9, 14, 1.3); lamp.position.set(0, 4.4, -2.6); scene.add(lamp);
+  buildRoom(); buildPeople();
+  resize();
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stageEl); else window.addEventListener('resize', resize);
+  canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); window.__goText("3D sahna to'xtadi. Matnli versiyaga o'tkazilmoqda…"); });
+  dragInit();
+  R.setAnimationLoop(frame);
+}
+function resize() {
+  var w = stageEl.clientWidth || 1, h = stageEl.clientHeight || 1;
+  R.setSize(w, h, false); camera.aspect = w / h;
+  var vf = 2 * Math.atan(Math.tan(34 * Math.PI / 180) / camera.aspect) * 180 / Math.PI;
+  camera.fov = Math.max(46, Math.min(78, vf));
+  var overlay = getComputedStyle($('panel')).position === 'absolute';
+  if (overlay) camera.setViewOffset(w, h, 0, h * 0.16, w, h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+function dragInit() {
+  var px = 0, py = 0;
+  canvas.addEventListener('pointerdown', function (e) { cam.drag = true; px = e.clientX; py = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch (x) {} });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!cam.drag) return;
+    cam.yaw = Math.max(-0.45, Math.min(0.45, cam.yaw + (e.clientX - px) * 0.004));
+    cam.pitch = Math.max(-0.16, Math.min(0.16, cam.pitch + (e.clientY - py) * 0.003));
+    px = e.clientX; py = e.clientY; cam.last = performance.now();
+  });
+  function up() { cam.drag = false; cam.last = performance.now(); }
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+}
+
+function animFig(f, t, dt, spk) {
+  var target = (f === spk && talking) ? 1 : 0;
+  f.talk += (target - f.talk) * Math.min(1, dt * 8);
+  var br = Math.sin(t * 1.7 + f.phase);
+  f.body.scale.y = 1 + 0.011 * br; f.body.scale.x = f.body.scale.z = 1 + 0.006 * br;
+  var yaw = 0;
+  if (spk && spk !== f) {
+    spk.head.getWorldPosition(V1); f.head.getWorldPosition(V2);
+    var a = Math.atan2(V1.x - V2.x, V1.z - V2.z) - f.g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a));
+    yaw = Math.max(-0.75, Math.min(0.75, a));
+  }
+  f.head.rotation.y += (yaw - f.head.rotation.y) * Math.min(1, dt * 3.5);
+  f.head.rotation.x = f.talk * 0.07 * Math.sin(t * 5.1 + f.phase) + 0.02 * Math.sin(t * 0.7 + f.phase);
+  f.head.rotation.z = f.talk * 0.045 * Math.sin(t * 3.3 + f.phase);
+  f.mouth.scale.y = 1 + f.talk * (1.6 + 1.6 * Math.sin(t * 14 + f.phase)) * (0.6 + 0.4 * Math.sin(t * 3.7));
+  f.mouth.scale.x = 1 - f.talk * 0.22 * Math.abs(Math.sin(t * 9));
+  if (!(f === figs.judge && gavelAnim)) {
+    var gx = f.armX - f.talk * (0.28 + 0.22 * Math.sin(t * 2.3 + f.phase));
+    f.arms[1].rotation.x += (gx - f.arms[1].rotation.x) * Math.min(1, dt * 5);
+    f.arms[0].rotation.x += (f.armX + f.talk * 0.12 * Math.sin(t * 1.9) - f.arms[0].rotation.x) * Math.min(1, dt * 5);
+  }
+  f.blink -= dt; var s = 1;
+  if (f.blink < 0) { s = 0.12; if (f.blink < -0.13) f.blink = 2.2 + rnd() * 3.5; }
+  f.eyes[0].scale.y = f.eyes[1].scale.y = s;
+}
+
+var fpsAcc = 0, fpsN = 0, fpsPhase = 0, fpsSkip = 1.2, tagEl = $('tag');
+function frame(now) {
+  now = now || performance.now(); var raw = lastT ? (now - lastT) / 1000 : 0.016; lastT = now;
+  var dt = Math.min(0.05, raw); elapsed += dt; var t = elapsed;
+  var k = 1 - Math.exp(-dt * 2.4);
+  cam.pos.lerp(cam.tPos, k); cam.look.lerp(cam.tLook, k);
+  if (!cam.drag && performance.now() - cam.last > 1800) { var d = 1 - Math.min(1, dt * 1.6); cam.yaw *= d; cam.pitch *= d; }
+  camera.position.copy(cam.pos); camera.lookAt(cam.look);
+  camera.rotateOnWorldAxis(UP, cam.yaw); camera.rotateX(cam.pitch);
+
+  var spk = spkKey ? figs[spkKey] : null;
+  for (var key in figs) animFig(figs[key], t, dt, spk);
+
+  if (gavelAnim) {
+    gavelAnim.t += dt;
+    var p = gavelAnim.t / 0.42, i = Math.floor(p), f = p - i, ang = 0;
+    if (i >= gavelAnim.n) gavelAnim = null;
+    else ang = f < 0.6 ? Math.sin(f / 0.6 * Math.PI / 2) * 0.95 : (f < 0.72 ? 0.95 * (1 - (f - 0.6) / 0.12) : 0);
+    gavel.rotation.z = -ang;
+    figs.judge.arms[0].rotation.x = figs.judge.armX - ang * 0.7;
+  }
+
+  var hm = halo.material;
+  if (spk) {
+    spk.head.getWorldPosition(V1); V1.y += 0.1;
+    V2.copy(V1).sub(camera.position).normalize().multiplyScalar(0.28); halo.position.copy(V1).add(V2);
+    hm.opacity += ((spk.talk > 0.05 ? 0.55 + 0.15 * Math.sin(t * 4) : 0.18) - hm.opacity) * Math.min(1, dt * 5);
+    V1.y += 0.36; V1.project(camera);
+    if (V1.z < 1 && Math.abs(V1.x) < 1.1 && Math.abs(V1.y) < 1.1) {
+      tagEl.style.left = ((V1.x + 1) / 2 * stageEl.clientWidth) + 'px';
+      tagEl.style.top = Math.max(26, (1 - V1.y) / 2 * stageEl.clientHeight) + 'px';
+      tagEl.classList.add('show');
+    } else tagEl.classList.remove('show');
+  } else { hm.opacity *= 0.9; tagEl.classList.remove('show'); }
+
+  R.render(scene, camera);
+
+  // Past FPS tekshiruvi (majlis boshlanishidan oldin, kirish oynasi ochiqligida)
+  if (fpsPhase < 2 && $('intro').classList.contains('show') && raw < 0.25) {
+    if (fpsSkip > 0) fpsSkip -= raw;
+    else {
+      fpsAcc += raw; fpsN++;
+      if (fpsAcc > 2.5) {
+        var fps = fpsN / fpsAcc;
+        if (fps < 24 && fpsPhase === 0 && R.getPixelRatio() > 1) { R.setPixelRatio(1); resize(); fpsPhase = 1; fpsSkip = 0.5; }
+        else { if (fps < 12) window.__goText("Qurilmangiz 3D sahnani juda sekin ko'rsatyapti. Matnli versiyaga o'tkazilmoqda…", true); fpsPhase = 2; }
+        fpsAcc = 0; fpsN = 0;
+      }
+    }
+  }
+}
+
+/* ================= Tovush (WebAudio sintez) ================= */
+var AC = null, master = null, noiseBuf = null;
+function audio() {
+  try {
+    if (!AC) {
+      var C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+      AC = new C(); master = AC.createGain(); master.gain.value = 0.7; master.connect(AC.destination);
+      var len = Math.floor(AC.sampleRate * 1.2), ir = AC.createBuffer(2, len, AC.sampleRate);
+      for (var c = 0; c < 2; c++) { var d = ir.getChannelData(c); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+      var rev = AC.createConvolver(); rev.buffer = ir; var wet = AC.createGain(); wet.gain.value = 0.25; master.connect(rev); rev.connect(wet); wet.connect(AC.destination);
+      noiseBuf = AC.createBuffer(1, Math.floor(AC.sampleRate * 0.15), AC.sampleRate);
+      var nd = noiseBuf.getChannelData(0); for (var j = 0; j < nd.length; j++) nd[j] = Math.random() * 2 - 1;
+    }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  } catch (e) { return null; }
+}
+function env(g, t, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dec); }
+function knockSound(delay) {
+  var a = audio(); if (!a) return; var t = a.currentTime + delay;
+  var o = a.createOscillator(), g = a.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(58, t + 0.16);
+  env(g, t, 0.9, 0.3); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.32);
+  var n = a.createBufferSource(); n.buffer = noiseBuf; var bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 2.2;
+  var g2 = a.createGain(); env(g2, t, 1.1, 0.09); n.connect(bp); bp.connect(g2); g2.connect(master); n.start(t); n.stop(t + 0.14);
+  var o2 = a.createOscillator(), g3 = a.createGain(); o2.type = 'triangle'; o2.frequency.value = 640;
+  env(g3, t, 0.22, 0.13); o2.connect(g3); g3.connect(master); o2.start(t); o2.stop(t + 0.15);
+}
+function gavelKnock(n) {
+  n = n || 2; gavelAnim = { t: 0, n: n };
+  for (var i = 0; i < n; i++) knockSound(i * 0.42 + 0.3);
+}
+
+/* ================= Ovoz (faqat o'zbek ovozi bo'lsa) ================= */
+var uzVoice = null, voiceOn = false;
+function findVoice() {
+  if (!('speechSynthesis' in window)) return;
+  var vs = speechSynthesis.getVoices() || [];
+  uzVoice = null;
+  for (var i = 0; i < vs.length; i++) if (/^uz([-_]|$)/i.test(vs[i].lang || '')) { uzVoice = vs[i]; break; }
+  $('voiceBtn').hidden = !uzVoice;
+}
+if ('speechSynthesis' in window) { findVoice(); if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', findVoice); }
+$('voiceBtn').onclick = function (e) {
+  e.stopPropagation(); voiceOn = !voiceOn && !!uzVoice;
+  this.textContent = voiceOn ? 'Ovoz: yoqiq' : "Ovoz: o'chiq"; this.setAttribute('aria-pressed', voiceOn);
+  if (!voiceOn) try { speechSynthesis.cancel(); } catch (x) {}
+};
+function speak(t) {
+  if (!voiceOn || !uzVoice) return;
+  try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.voice = uzVoice; u.lang = uzVoice.lang; speechSynthesis.speak(u); } catch (e) {}
+}
+
+/* ================= Dialog, bayonnoma ================= */
+var bay = [], Q = Promise.resolve(), cur = null, toastT = 0;
+var KEY = { judge: 'judge', pros: 'pros', wit: 'wit', you: 'you' };
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function showLine(cls, who, text) {
+  return new Promise(function (res) {
+    var key = KEY[cls] || null, full = String(text);
+    spkKey = key; camTo(key === 'you' ? 'all' : key);
+    tagEl.textContent = figs[key] ? figs[key].label : who; tagEl.className = cls + (tagEl.classList.contains('show') ? ' show' : '');
+    whoEl.textContent = who; whoEl.className = cls; lineEl.textContent = ''; $('more').textContent = '';
+    var c = { skip: false, done: false, fin: false, timer: 0 }; cur = c; talking = true;
+    var spd = cls === 'you' ? 120 : 42, t0 = performance.now();
+    if (cls !== 'you') speak(full);
+    function fin() { if (c.fin) return; c.fin = true; clearTimeout(c.timer); res(); }
+    c.end = fin;
+    (function tick() {
+      if (cur !== c) return;
+      var n = c.skip ? full.length : Math.min(full.length, Math.floor((performance.now() - t0) / 1000 * spd));
+      lineEl.textContent = full.slice(0, n);
+      if (n < full.length) { $('more').textContent = 'bosing — tezlatish'; setTimeout(tick, 30); return; }
+      $('more').textContent = ''; c.done = true; talking = false;
+      c.timer = setTimeout(fin, c.skip ? 250 : Math.min(1600, 550 + full.length * 6));
+    })();
+  });
+}
+dlg.addEventListener('click', function () { if (!cur) return; if (!cur.done) cur.skip = true; else if (cur.end) cur.end(); });
+function say(cls, who, text) {
+  S.transcript.push(who + ': ' + text);
+  bay.push({ cls: cls, who: who, text: String(text) });
+  var p = Q.then(function () { return showLine(cls, who, text); }); Q = p; return p;
+}
+function sys(t) {
+  bay.push({ cls: 'sys', who: '', text: t });
+  var el = $('toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('show'); }, 3800);
+}
+function renderBay() {
+  $('bayList').innerHTML = bay.length ? bay.map(function (b) {
+    return b.cls === 'sys' ? '<div class="b sys">' + esc(b.text) + '</div>' : '<div class="b ' + b.cls + '"><span>' + esc(b.who) + '</span>' + esc(b.text) + '</div>';
+  }).join('') : '<p>Hali hech kim gapirmadi.</p>';
+}
+$('bayBtn').onclick = function (e) { e.stopPropagation(); renderBay(); $('bay').classList.add('show'); var s = $('bay').querySelector('.sheet'); s.scrollTop = s.scrollHeight; };
+$('bayClose').onclick = function () { $('bay').classList.remove('show'); };
+$('bay').addEventListener('click', function (e) { if (e.target === this) this.classList.remove('show'); });
+
+/* ================= Majlis mantig'i (majlis.html bilan bir xil) ================= */
+var S = { stage: -1, sid: Math.random().toString(36).slice(2, 8).toUpperCase(), t0: Date.now(), objected: false, objWhen: '', revealed: false, questions: 0, transcript: [], ai: 'ok', busy: false };
+var STN = ['Majlis ochilishi', "Prokuror guvohni so'roq qiladi", "Siz guvohni so'roq qilasiz", 'Taraflar muzokarasi', 'Natija va baho'];
+var timerI = 0;
+function tickTimer() { var s = Math.floor((Date.now() - S.t0) / 1000); $('timer').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function stageUI(n) {
+  S.stage = n;
+  [].forEach.call(document.querySelectorAll('#dots span'), function (d, i) { d.className = i === n ? 'on' : (i < n ? 'done' : ''); });
+  $('stname').textContent = ['I', 'II', 'III', 'IV', 'V'][n] + ' · ' + STN[n];
+}
+function setHint(t) { hint.textContent = t; }
+function setActs(list) {
+  acts.innerHTML = '';
+  list.forEach(function (a) { var b = document.createElement('button'); b.textContent = a[0]; b.className = a[2] || 'alt'; b.onclick = a[1]; b.disabled = S.busy; acts.appendChild(b); });
+}
+function lock(v) {
+  S.busy = v; send.disabled = v; inp.disabled = v;
+  [].forEach.call(acts.querySelectorAll('button'), function (b) { b.disabled = v; });
+  document.body.classList.toggle('turn', !v && !!onSend);
+}
+function logEv(ev) {
+  try { fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'log', event: Object.assign({ sid: S.sid, stage: String(S.stage), sec: Math.round((Date.now() - S.t0) / 1000), objected: S.objected, revealed: S.revealed, ai: S.ai, v: '3d' }, ev) }) }).catch(function () {}); } catch (e) {}
+}
+async function ai(role, input, fallback) {
+  $('busy').classList.add('show');
+  var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 25000);
+  try {
+    var r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: role, input: input }), signal: ctl ? ctl.signal : undefined });
+    var j = await r.json(); clearTimeout(to); $('busy').classList.remove('show');
+    if (j.ok && j.data) return j.data; throw 0;
+  } catch (e) { clearTimeout(to); $('busy').classList.remove('show'); S.ai = 'zaxira'; return fallback; }
+}
+var onSend = null;
+send.onclick = function () { var t = inp.value.trim(); if (!t || S.busy || !onSend) return; inp.value = ''; inp.blur(); onSend(t); };
+inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send.onclick(); } });
+
+/* I. Ochilish */
+async function stage0() {
+  stageUI(0); logEv({ event: 'start' });
+  sys('Majlis boshlandi · sessiya ' + S.sid); await wait(400);
+  gavelKnock(3); await wait(1100);
+  await say('judge', 'Raislik qiluvchi', "Sud majlisi ochiq. Jinoyat ishi «Davlat — Karimov Sardor» ko'rilmoqda. Taraflarning iltimoslari bormi? Himoyachi, so'z sizga.");
+  inp.placeholder = 'Iltimosingizni yozing…';
+  setHint("Siz himoyachisiz. Iltimosingizni yozing yoki «Iltimosim yo'q» deng.");
+  setActs([["Iltimosim yo'q", function () { onSend("Hurmatli sud, iltimosim yo'q."); }]]);
+  onSend = async function (t) {
+    lock(true); say('you', 'Himoyachi (siz)', t);
+    var d = await ai('judge_motion', t, { line: "Iltimos qayd etildi. Sud tergoviga o'tamiz." });
+    await say('judge', 'Raislik qiluvchi', d.line || "Sud tergoviga o'tamiz."); lock(false); stage1();
+  };
+  lock(false);
+}
+
+/* II. Prokuror so'rog'i — yo'naltiruvchi savol tuzog'i */
+async function stage1() {
+  stageUI(1); onSend = null; lock(true); setActs([]); setHint('');
+  await wait(500); await say('judge', 'Raislik qiluvchi', "Guvoh Jasur Aliyev, sudga to'g'ri ko'rsatma berishingiz shart. Prokuror, guvohni so'roq qiling.");
+  await wait(300); await say('pros', 'Prokuror', "Guvoh, o'sha kuni kechqurun do'konda nimani ko'rdingiz?");
+  await say('wit', 'Guvoh', 'Bir yigit noutbuklar turgan javon yonida turgan edi, keyin tez chiqib ketdi.');
+  await say('pros', 'Prokuror', "Siz o'sha kuni do'konda aynan sudlanuvchini ko'rgansiz, shunday emasmi?");
+  inp.placeholder = "E'tirozingiz va uning asosi…";
+  setHint("Prokurorning savoliga e'tiroz bildirasizmi? E'tiroz bo'lsa, asosini yozib «Yuborish»ni bosing. Bo'lmasa — «Davom etish».");
+  setActs([["Davom etish (e'tirozsiz)", async function () { lock(true); setActs([]); await say('wit', 'Guvoh', "Ha, o'xshaydi."); sys("Himoyachi e'tiroz bildirmadi."); S.objWhen = "yo'q"; lock(false); stage2(); }]]);
+  onSend = async function (t) {
+    lock(true); setActs([]); say('you', 'Himoyachi (siz)', t);
+    var d = await ai('judge_objection', "Himoyachi e'tirozi va asosi: " + t, { sustained: /ishora|yo.naltir|javob/i.test(t), line: /ishora|yo.naltir|javob/i.test(t) ? "E'tiroz qanoatlantirildi. Prokuror, savolni qayta tuzing." : "E'tiroz rad etildi." });
+    gavelKnock(1);
+    await say('judge', 'Raislik qiluvchi', d.line || '');
+    if (d.sustained) { S.objected = true; S.objWhen = "to'g'ri"; await wait(700); await say('pros', 'Prokuror', "Savolim yo'q, hurmatli sud."); }
+    else { S.objWhen = "asos noto'g'ri"; await wait(700); await say('wit', 'Guvoh', "Ha, o'xshaydi."); }
+    lock(false); stage2();
+  };
+  lock(false);
+}
+
+/* III. Himoyachi so'rog'i — yashirin fakt */
+var MAXQ = 5;
+async function stage2() {
+  stageUI(2); onSend = null; lock(true); setActs([]); setHint('');
+  await wait(400); await say('judge', 'Raislik qiluvchi', "Himoyachi, guvohni so'roq qilishingiz mumkin.");
+  camTo('wit'); spkKey = 'wit'; talking = false;
+  inp.placeholder = 'Guvohga savolingiz…';
+  setHint("Guvohga savol bering (ko'pi bilan " + MAXQ + " ta). Ochiq savollar ko'proq ma'lumot beradi. Tugatgach — «So'roqni tugatish».");
+  setActs([["So'roqni tugatish", function () { stage3(); }]]);
+  onSend = async function (t) {
+    lock(true); say('you', 'Himoyachi (siz)', t); S.questions++;
+    var d = await ai('witness', 'Himoyachi savoli: ' + t, { answer: 'Aniq eslay olmayman.', revealed: false, leading: false });
+    if (d.leading) { await say('pros', 'Prokuror', "E'tiroz, hurmatli sud: savol yo'naltiruvchi."); await wait(500); await say('judge', 'Raislik qiluvchi', 'Himoyachi, savolni ochiq shaklda bering. Guvoh, javob bering.'); }
+    await say('wit', 'Guvoh', d.answer || '…');
+    if (d.revealed && !S.revealed) { S.revealed = true; sys('Yangi fakt bayonnomaga kiritildi.'); }
+    lock(false);
+    if (S.questions >= MAXQ) { sys('Savollar limiti tugadi.'); stage3(); }
+    else setHint("Yana savol bering yoki «So'roqni tugatish» (" + (MAXQ - S.questions) + ' ta savol qoldi).');
+  };
+  lock(false);
+}
+
+/* IV. Muzokara */
+async function stage3() {
+  stageUI(3); onSend = null; setActs([]); lock(true); setHint('');
+  await wait(400); await say('judge', 'Raislik qiluvchi', "Sud tergovi tugadi. Taraflar muzokarasiga o'tamiz. Prokuror, so'z sizga.");
+  await wait(300); await say('pros', 'Prokuror', "Guvoh sudlanuvchini tanidi, u voqea joyida bo'lgan. Ayb isbotlangan, sudlanuvchini aybdor deb topishni so'rayman.");
+  await say('judge', 'Raislik qiluvchi', 'Himoyachi, himoya nutqingiz.');
+  inp.placeholder = 'Himoya nutqingiz…';
+  setHint("Himoya nutqini yozing (3–6 jumla): dalillarning zaif tomonlari va sudga so'rovingiz.");
+  onSend = async function (t) { lock(true); say('you', 'Himoyachi (siz)', t); lock(false); stage4(); };
+  lock(false);
+}
+
+/* V. Natija */
+async function stage4() {
+  stageUI(4); onSend = null; lock(true); setActs([]); setHint('Baho tayyorlanmoqda…');
+  await wait(400); await say('judge', 'Raislik qiluvchi', "Sudlanuvchiga oxirgi so'z beriladi. Sud maslahat xonasiga chiqadi.");
+  camTo('def'); spkKey = 'def'; talking = false; await wait(1600); camTo('judge'); spkKey = 'judge';
+  var facts = "Kod qayd etgan faktlar: e'tiroz — " + (S.objWhen || "yo'q") + "; yashirin fakt (singan ko'zoynak) ochildimi — " + (S.revealed ? 'ha' : "yo'q") + '; guvohga savollar soni — ' + S.questions + '.';
+  var d = await ai('evaluate', facts + '\n\nBayonnoma:\n' + S.transcript.join('\n'), null);
+  if (!d || !d.scores) d = { scores: [{ name: 'Protsessual hushyorlik', score: S.objected ? 2.5 : 0.5, quote: '—', advice: S.objected ? "Tuzoqni to'g'ri sezdingiz." : "Yo'naltiruvchi savolga e'tiroz bildirish kerak edi." }, { name: "Guvoh so'rog'i", score: S.revealed ? 2.5 : 1, quote: '—', advice: S.revealed ? "Ko'rish sharoitini ochib berdingiz." : "Guvohning ko'rish sharoitini so'rang." }], summary: "AI baholovchi vaqtincha ishlamadi, faqat kod qayd etgan faktlar bo'yicha baho berildi." };
+  var total = 0; d.scores.forEach(function (s) { total += Math.max(0, Math.min(2.5, +s.score || 0)); }); total = Math.round(total * 10) / 10;
+  clearInterval(timerI); tickTimer();
+  gavelKnock(3); await wait(1300);
+  showResult(d, total);
+  setHint('Majlis tugadi. Rahmat!'); logEv({ event: 'complete', total: total });
+  setActs([['Natijani ko\'rish', function () { $('result').classList.add('show'); }, 'gold'], ['Qaytadan boshlash', function () { location.reload(); }]]);
+  lock(false); send.disabled = true; inp.disabled = true; document.body.classList.remove('turn');
+}
+function showResult(d, total) {
+  $('resBody').innerHTML =
+    '<span class="mono" style="color:var(--gold)">Majlis yakunlandi</span><h2 id="resT">Natija va baho</h2>' +
+    '<div class="rh"><div class="score">' + total + '<small> / 10</small></div><div class="mono" style="text-align:right;color:#9A9284">AI tavsiyasi<br>o\'qituvchi tasdiqlaydi</div></div>' +
+    d.scores.map(function (s) { return '<div class="rr"><div class="t"><span>' + esc(s.name) + '</span><b>' + esc(s.score) + ' / 2.5</b></div>' + (s.quote && s.quote !== '—' ? '<q>' + esc(s.quote) + '</q>' : '') + '<p>' + esc(s.advice || '') + '</p></div>'; }).join('') +
+    '<p style="margin-top:12px">' + esc(d.summary || '') + '</p>' +
+    '<div class="meta">Sessiya kodi: <b>' + S.sid + '</b> · vaqt: <b>' + $('timer').textContent + '</b></div>' +
+    '<div class="fb"><a class="btn gold" href="https://forms.gle/ekApzP344XDnqMcZA" target="_blank" rel="noopener">Fikr bildirish</a>' +
+    '<p>Formaning oxirgi savoliga sessiya kodini yozing: <b style="color:var(--gold)">' + S.sid + '</b></p></div>' +
+    '<div class="btns"><button class="alt" id="resBay">Bayonnoma</button><button class="alt" id="resClose">Zalga qaytish</button><button id="resAgain">Qaytadan boshlash</button></div>' +
+    '<p class="ai">Baho — AI tavsiyasi, yakuniy bahoni o\'qituvchi tasdiqlaydi. To\'qima o\'quv ishi, real sud qarori emas.</p>';
+  $('result').classList.add('show');
+  $('resBay').onclick = function () { $('result').classList.remove('show'); $('bayBtn').click(); };
+  $('resClose').onclick = function () { $('result').classList.remove('show'); };
+  $('resAgain').onclick = function () { location.reload(); };
+}
+
+$('startBtn').onclick = function () {
+  audio();
+  $('intro').classList.remove('show');
+  S.t0 = Date.now(); tickTimer(); timerI = setInterval(tickTimer, 1000);
+  stage0();
+};
+
+if (!window.__noGL) {
+  try { initScene(); }
+  catch (e) { console.warn(e); window.__goText("3D sahnani ishga tushirib bo'lmadi. Matnli versiyaga o'tkazilmoqda…"); }
+}
+</script>
+</body>
+</html>
