@@ -1,5 +1,5 @@
 // Majlis mantig'i: 2 rol (himoyachi / sudlanuvchi — teskari rol) × 3 daraja (oson, o'rta, qiyin).
-// Har rolda 5 bosqich, tuzoq, yashirin fakt, zaxira javoblar, baholash. Ovoz — o'zbekcha AI sintezi (/api/tts).
+// Har rolda 5 bosqich, tuzoq, yashirin fakt, zaxira javoblar, baholash. Ovoz — o'zbekcha, qurilmaning o'zida sintez (MMS-TTS).
 import { gavelKnock, unlockAudio } from './sound';
 
 /* ---------------- Kichik store ---------------- */
@@ -45,72 +45,137 @@ function lock(v) { S.busy = v; set({ busy: v, inputOn: !v && !!onSend }); }
 let onSend = null;
 function setOnSend(f) { onSend = f; set({ inputOn: !S.busy && !!f }); }
 
-/* ---------------- O'zbekcha ovoz (AI sintezi) ---------------- */
-// Ovoz oldindan yuklanadi (kesh), matn ovoz bilan bir vaqtda va uning davomiyligiga mos tezlikda chiqadi.
-let audioEl = null, blocked = false;
-const RATE = { judge: 0.95, pros: 1.04, wit: 1.0, def: 1.0 };
+/* ---------------- O'zbekcha ovoz (qurilmaning o'zida sintez) ---------------- */
+// Oldindan yozilgan gaplar — tayyor mp3 (public/voice). AI yozgan gaplarni Meta MMS-TTS o'zbekcha modeli
+// brauzerning o'zida o'qiydi (Web Worker + ONNX, public/tts): tashqi ovoz API'si yo'q.
+// Gap bo'laklab o'qiladi — birinchi bo'lak tayyor bo'lishi bilan ovoz boshlanadi, qolgani shu paytda tayyorlanadi.
+let actx = null, blocked = false;
+// Model bitta ovozli: rollar ovoz balandligi va tezligi bilan farqlanadi
+const RATE = { judge: 0.94, pros: 1.05, wit: 1.1, def: 1.02 };
 const ttsCache = new Map();
-export function setVoice(on) { set({ voiceOn: !!on }); if (!on && audioEl) { try { audioEl.pause(); } catch (e) {} } return !!on; }
-function silentWav() {
-  const n = 800, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
-  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
-  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
-}
+export function setVoice(on) { set({ voiceOn: !!on }); if (!on) stopAudio(); else warmVoice(); return !!on; }
 function unlockVoice() {
-  if (typeof Audio === 'undefined') return;
-  if (!audioEl) { audioEl = new Audio(); audioEl.preload = 'auto'; audioEl.setAttribute('playsinline', ''); }
-  try { audioEl.src = silentWav(); audioEl.play().then(() => { blocked = false; }).catch(() => {}); } catch (e) {} // iOS: bosish paytida ovozni ochamiz
+  if (typeof window === 'undefined') return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!actx) actx = new AC();
+  try { const s = actx.createBufferSource(); s.buffer = actx.createBuffer(1, 1, 22050); s.connect(actx.destination); s.start(0); } catch (e) {} // iOS: bosish paytida ochamiz
+  if (actx.state !== 'running') actx.resume().then(() => { blocked = false; }).catch(() => {}); else blocked = false;
 }
-// Oldindan yozilgan gaplar — tayyor mp3 (public/voice); faqat AI yozgan gaplar jonli sintez qilinadi
+// Bo'laklar navbati: get(i) i-bo'lakni (yoki tugagan bo'lsa null) beradi
+function makeStream() {
+  const d = []; let end = Infinity;
+  const slot = (i) => d[i] || (d[i] = (() => { let r; const p = new Promise((ok) => { r = ok; }); p.r = r; return p; })());
+  return { get: (i) => (i >= end ? Promise.resolve(null) : slot(i)), put: (i, v) => slot(i).r(v), close(n) { end = Math.min(end, n); d.forEach((p, i) => { if (i >= n) p.r(null); }); } };
+}
+// Model ishchisi (worker): birinchi chaqiruvda model yuklanadi (~50 MB, keyin brauzer keshida)
+let worker = null, wfail = 0, wid = 0;
+const jobs = new Map();
+function getWorker() {
+  if (worker || wfail > 1 || typeof Worker === 'undefined') return worker;
+  try { worker = new Worker('/tts/worker.mjs', { type: 'module' }); } catch (e) { wfail = 9; return null; }
+  worker.onmessage = ({ data }) => {
+    const j = jobs.get(data.id);
+    if (!j) return;
+    if (data.error) { j.fail(); return; }
+    if (data.pcm) j.st.put(data.i, { pcm: data.pcm, sr: data.sr, chars: data.chars, total: data.total });
+    if (data.last) { j.st.close(data.n); jobs.delete(data.id); }
+  };
+  worker.onerror = () => { wfail++; worker = null; jobs.forEach((j) => j.fail()); };
+  worker.postMessage({ type: 'init' });
+  return worker;
+}
+export function warmVoice() { if (state.voiceOn) getWorker(); }
 let manifestP = null;
 const manifest = () => manifestP || (manifestP = fetch('/voice/manifest.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
 if (typeof window !== 'undefined') manifest();
-let inFlight = 0; const waiting = [];
-const slot = () => (inFlight < 1 ? (inFlight++, Promise.resolve()) : new Promise((r) => waiting.push(r)).then(() => { inFlight++; }));
-const release = () => { inFlight--; const n = waiting.shift(); if (n) n(); };
 export function fetchTTS(text) {
   text = String(text);
   if (ttsCache.has(text)) return ttsCache.get(text);
-  const p = manifest().then((m) => {
-    if (m[text]) return fetch('/voice/' + m[text] + '.mp3').then((r) => (r.ok ? r.blob() : null)).catch(() => null);
-    return slot().then(() => fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
-      .then((r) => (r.ok ? r.blob() : null))).then((b) => { release(); return b; }, () => { release(); return null; });
-  }).then((b) => { if (!b) ttsCache.delete(text); return b; });
-  ttsCache.set(text, p);
-  return p;
+  const st = makeStream();
+  const fail = () => { st.close(0); ttsCache.delete(text); };
+  ttsCache.set(text, st);
+  manifest().then((m) => {
+    if (m[text]) {
+      fetch('/voice/' + m[text] + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => { if (!ab) return fail(); st.put(0, { ab, chars: text.length, total: text.length }); st.close(1); }, fail);
+      return;
+    }
+    const w = getWorker();
+    if (!w) return fail();
+    const id = ++wid;
+    jobs.set(id, { st, fail: () => { jobs.delete(id); st.close(0); ttsCache.delete(text); } });
+    // Kech qolgan yoki o'tkazib yuborilgan gap navbatni band qilmasin
+    st.cancel = () => { if (!jobs.has(id)) return; jobs.delete(id); try { w.postMessage({ cancel: id }); } catch (e) {} st.close(0); ttsCache.delete(text); };
+    w.postMessage({ id, text });
+  });
+  return st;
 }
 // Keyingi gaplarni oldindan yuklab qo'yish
 function pre(...lines) { if (state.voiceOn) lines.forEach((t) => fetchTTS(t)); }
 export function prefetchIntro(role) {
   pre(role === 'sud' ? "Sud majlisi ochiq. Jinoyat ishi «Davlat — Karimov Sardor» ko'rilmoqda." : "Sud majlisi ochiq. Jinoyat ishi «Davlat — Karimov Sardor» ko'rilmoqda. Taraflarning iltimoslari bormi? Himoyachi, so'z sizga.");
   if (role === 'sud') pre(SUD_RIGHTS);
+  setTimeout(warmVoice, 1000); // model kirish oynasi ochiq turganda yuklana boshlaydi
 }
 const SUD_RIGHTS = "Sudlanuvchi Karimov Sardor, huquqlaringiz: ayblov mazmunini bilish, ko'rsatma berish yoki bermaslik, himoyachiga ega bo'lish, dalil taqdim etish, iltimos va e'tiroz bildirish, oxirgi so'z. Huquqlaringiz tushunarlimi? Iltimoslaringiz bormi?";
-// Audioni boshlaydi; {dur, ended} qaytaradi yoki null
-function startAudio(blob, cls) {
-  return new Promise((res) => {
-    if (!blob || !audioEl || !state.voiceOn) return res(null);
-    const url = URL.createObjectURL(blob);
+async function toBuffer(c) {
+  if (c.buf) return c.buf;
+  try {
+    if (c.ab) c.buf = await new Promise((ok, no) => actx.decodeAudioData(c.ab.slice(0), ok, no));
+    else {
+      let pcm = c.pcm, sr = c.sr;
+      let b;
+      try { b = actx.createBuffer(1, pcm.length, sr); } catch (e) { // eski Safari: 16 kHz bufer yo'q — qayta namunalash
+        const k = actx.sampleRate / sr, out = new Float32Array(Math.floor(pcm.length * k));
+        for (let i = 0; i < out.length; i++) { const x = i / k, j = Math.floor(x), f = x - j; out[i] = (pcm[j] || 0) * (1 - f) + (pcm[j + 1] || 0) * f; }
+        pcm = out; sr = actx.sampleRate; b = actx.createBuffer(1, pcm.length, sr);
+      }
+      b.getChannelData(0).set(pcm); c.buf = b;
+    }
+    return c.buf;
+  } catch (e) { return null; }
+}
+// Bo'laklarni ketma-ket uzilishsiz o'ynaydi; birinchi bo'lak boshlanganda {dur (taxminiy), ended} qaytaradi, bo'lmasa null
+let playing = null;
+function playStream(st, cls) {
+  return new Promise(async (res) => {
+    if (!actx || !state.voiceOn) return res(null);
+    if (actx.state !== 'running') { try { await Promise.race([actx.resume(), wait(300)]); } catch (e) {} }
+    if (actx.state !== 'running') {
+      if (!blocked) { blocked = true; sys('Ovozni yoqish uchun dialog oynasiga bir marta bosing.'); }
+      return res(null);
+    }
+    const rate = RATE[cls] || 1, me = { srcs: [], stopped: false };
+    me.stopP = new Promise((r) => { me.stopR = r; });
+    playing = me;
     let endedR; const ended = new Promise((r) => { endedR = r; });
-    const done = () => { URL.revokeObjectURL(url); set({ speaking: false }); endedR(); };
-    audioEl.onended = done; audioEl.onerror = () => { done(); res(null); };
-    audioEl.onloadedmetadata = null;
-    audioEl.src = url; audioEl.playbackRate = RATE[cls] || 1;
-    audioEl.play().then(() => {
-      blocked = false; set({ speaking: true });
-      const d = audioEl.duration;
-      res({ dur: isFinite(d) && d > 0 ? d / (RATE[cls] || 1) : 0, ended });
-    }).catch((e) => {
-      URL.revokeObjectURL(url);
-      if (e && e.name === 'NotAllowedError' && !blocked) { blocked = true; sys('Ovozni yoqish uchun dialog oynasiga bir marta bosing.'); }
-      res(null);
-    });
-    setTimeout(done, 45000);
+    let t = actx.currentTime + 0.05, started = false;
+    for (let i = 0; ; i++) {
+      const c = await Promise.race([st.get(i), me.stopP.then(() => null)]);
+      if (!c || me.stopped) break;
+      const buf = await toBuffer(c);
+      if (!buf || me.stopped) break;
+      const s = actx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(actx.destination);
+      t = Math.max(t, actx.currentTime + 0.02); s.start(t); me.srcs.push(s);
+      t += buf.duration / rate;
+      if (!started) {
+        started = true; blocked = false; set({ speaking: true });
+        const d = buf.duration / rate;
+        res({ dur: c.chars && c.total ? d * c.total / c.chars : d, ended });
+      }
+    }
+    if (!started) { if (playing === me) playing = null; endedR(); return res(null); }
+    await Promise.race([wait(Math.max(0, t - actx.currentTime) * 1000 + 60), me.stopP]);
+    if (playing === me) { playing = null; set({ speaking: false }); }
+    endedR();
   });
 }
-function stopAudio() { if (audioEl) { try { audioEl.pause(); } catch (e) {} } set({ speaking: false }); }
+function stopAudio() {
+  const p = playing; playing = null;
+  if (p) { p.stopped = true; p.srcs.forEach((s) => { try { s.stop(); } catch (e) {} }); p.stopR(); }
+  set({ speaking: false });
+}
 
 // Har bosqichning oldindan ma'lum gaplari: joriy va keyingi bosqich ovozi oldindan yuklanadi
 const STAGE_LINES = {
@@ -120,21 +185,22 @@ const STAGE_LINES = {
 
 /* ---------------- Dialog: navbat + typewriter ---------------- */
 let Q = Promise.resolve(), cur = null;
-function showLine(cls, who, text, ttsP) {
+function showLine(cls, who, text, st) {
   return new Promise(async (res) => {
     const full = String(text), k = cls === 'you' ? ROLES[CFG.role].key : cls;
     const c = { skip: false, done: false, fin: false, timer: 0 }; cur = c;
-    const fin = () => { if (c.fin) return; c.fin = true; clearTimeout(c.timer); stopAudio(); res(); };
+    const fin = () => { if (c.fin) return; c.fin = true; clearTimeout(c.timer); stopAudio(); if (st && st.cancel) st.cancel(); res(); };
     c.end = fin;
     set({ spk: k, cam: cls === 'you' ? 'all' : cls, who, whoCls: cls, line: '', typing: true, talking: false });
     // Ovoz tayyor bo'lishini kutamiz (ko'pi bilan 13 s), bosilsa — kutmaymiz
     let a = null;
-    if (cls !== 'you' && ttsP && state.voiceOn) {
+    if (cls !== 'you' && st && state.voiceOn) {
       set({ voiceWait: true });
       const skipP = new Promise((r) => { c.onSkip = r; });
-      const blob = await Promise.race([ttsP, wait(13000).then(() => null), skipP.then(() => null)]);
+      const first = await Promise.race([st.get(0), wait(13000).then(() => null), skipP.then(() => null)]);
       set({ voiceWait: false });
-      if (blob && !c.skip) a = await startAudio(blob, cls);
+      if (first && !c.skip) a = await playStream(st, cls);
+      else if (st.cancel) st.cancel();
     }
     set({ talking: true });
     const spd = cls === 'you' ? 120 : a && a.dur ? Math.max(14, full.length / (a.dur * 0.9)) : (state.voiceOn ? 30 : 42), t0 = performance.now();
@@ -156,8 +222,8 @@ export function skipLine() {
 function say(cls, who, text) {
   S.transcript.push(who + ': ' + text);
   set({ bay: [...state.bay, { cls, who, text: String(text) }] });
-  const ttsP = cls === 'you' || !state.voiceOn ? null : fetchTTS(String(text)); // darhol yuklashni boshlaymiz
-  const p = Q.then(() => showLine(cls, who, text, ttsP)); Q = p; return p;
+  const st = cls === 'you' || !state.voiceOn ? null : fetchTTS(String(text)); // darhol tayyorlashni boshlaymiz
+  const p = Q.then(() => showLine(cls, who, text, st)); Q = p; return p;
 }
 function sys(t) {
   set({ bay: [...state.bay, { cls: 'sys', who: '', text: t }], toast: t });
@@ -351,7 +417,7 @@ async function stage4() {
 export function startMajlis(p) {
   if (state.started) return;
   if (p) configure(p);
-  unlockAudio(); unlockVoice();
+  unlockAudio(); unlockVoice(); warmVoice();
   S.t0 = Date.now(); set({ started: true }); tickTimer(); timerI = setInterval(tickTimer, 1000);
   if (CFG.role === 'sud') sStage0(); else stage0();
 }

@@ -5,7 +5,7 @@ import { getState, subscribe, startMajlis, sendText, skipLine, setShowResult, se
 
 const Stage3D = dynamic(() => import('./Stage3D'), { ssr: false, loading: () => <div className="absolute inset-0 grid place-items-center font-mono text-xs uppercase tracking-widest text-gold">Zal yuklanmoqda…</div> });
 
-const AI_NOTE = "Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi, ovozini AI (Fish Audio) o'qiydi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas.";
+const AI_NOTE = "Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi, ovozini ochiq o'zbekcha model (Meta MMS-TTS) brauzerning o'zida o'qiydi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas.";
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const WHO_COLOR = { judge: 'text-gold', pros: 'text-[#E0776D]', wit: 'text-[#9CC1D9]', you: 'text-txt', def: 'text-[#C9C2B4]' };
 const TAGS = {
