@@ -84,7 +84,8 @@ function World({ hi, tagRef, onLowFps, overlay, onSlow }) {
     const portrait = size.width / size.height < 1.1;
     if (T.dbgCam === undefined) T.dbgCam = new URLSearchParams(location.search).get('cam') || '';
     const ck = T.dbgCam || s.cam;
-    const preset = CAM[ck] || CAM.all;
+    const cust = ck.includes(',') ? ck.split(',').map(Number) : null; // ?cam=x,y,z,lx,ly,lz — yaqindan ko'rish (sinov)
+    const preset = cust ? [cust.slice(0, 3), cust.slice(3, 6)] : CAM[ck] || CAM.all;
     c.tPos.set(preset[0][0], preset[0][1], preset[0][2]); c.tLook.set(preset[1][0], preset[1][1], preset[1][2]);
     if (portrait) c.tPos.add(T.V2.set(0.9, 0.35, 0.5));
     if (ck !== 'all' && CAM[ck]) c.tPos.lerp(c.tLook, portrait ? 0.5 : 0.4);

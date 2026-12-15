@@ -4,12 +4,12 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 /* Realistik personajlar: Microsoft Rocketbox Avatar Library (MIT), LICENSES.md ga qarang.
    Teksturalar 512 px JPG/PNG ga kichraytirilgan; FBX ichidagi TGA havolalari ishlatilmaydi. */
 const ROLES = {
-  judge: { n: 'Business_Male_03', c: 'm020', sit: true },
+  judge: { n: 'Business_Male_03', c: 'm020', sit: true, desk: true },
   pros: { n: 'Business_Male_02', c: 'm008' },
   wit: { n: 'Male_Adult_08', c: 'm014' },
   def: { n: 'Male_Adult_09', c: 'm017', sit: true },
   you: { n: 'Business_Male_01', c: 'm005' },
-  sec: { n: 'Business_Female_01', c: 'f014', sit: true, seat: 0.55 },
+  sec: { n: 'Business_Female_01', c: 'f014', sit: true, desk: true, seat: 0.55 },
   vic: { n: 'Male_Adult_07', c: 'm013', sit: true, seat: 0.55 }
 };
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
@@ -20,6 +20,18 @@ const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qC = new THREE.Q
 function rotWorld(bone, axis, ang) {
   bone.parent.getWorldQuaternion(qA);
   qB.setFromAxisAngle(axis, ang);
+  qC.copy(qA).invert().multiply(qB).multiply(qA);
+  bone.quaternion.premultiply(qC);
+  bone.updateMatrixWorld(true);
+}
+
+// Suyakni uning bolasi (keyingi bo'g'im) dunyo yo'nalishi `dir` ga qaraydigan qilib burish
+const PA = new THREE.Vector3(), PB = new THREE.Vector3(), PD = new THREE.Vector3();
+function aim(bone, next, dir) {
+  bone.getWorldPosition(PA); next.getWorldPosition(PB);
+  PB.sub(PA).normalize(); PD.set(dir[0], dir[1], dir[2]).normalize();
+  qB.setFromUnitVectors(PB, PD);
+  bone.parent.getWorldQuaternion(qA);
   qC.copy(qA).invert().multiply(qB).multiply(qA);
   bone.quaternion.premultiply(qC);
   bone.updateMatrixWorld(true);
@@ -40,13 +52,19 @@ function prepare(root, role, tex) {
     }
   });
   root.updateMatrixWorld(true);
-  // T-pozadan tabiiy holatga: qo'llar pastga, tirsak biroz bukilgan
+  // Tabiiy poza: qo'llar burchak bilan emas, kerakli yo'nalishga «yo'naltiriladi» —
+  // Rocketbox bog'lanish pozasi har xil bo'lgani uchun qat'iy burchak qo'lni tanaga kiritib yuborardi.
+  // Model fazosida: +Y — yuqori, +Z — oldinga, sx — qo'l tomoni (chap/o'ng).
   const side = (n) => { const v = new THREE.Vector3(); B[n].getWorldPosition(v); return Math.sign(v.x) || 1; };
+  const child = (n) => B[n] || null;
   ['L', 'R'].forEach((s) => {
     const sx = side(s + '_UpperArm');
-    rotWorld(B[s + '_UpperArm'], Z, -sx * 1.32);
-    rotWorld(B[s + '_UpperArm'], X, -0.12);
-    rotWorld(B[s + '_Forearm'], X, role.sit ? -1.2 : -0.45);
+    const fore = B[s + '_Forearm'], hand = child(s + '_Hand') || fore.children.find((c) => c.isBone);
+    const pose = role.desk ? { up: [sx * 0.3, -1, 0.62], fo: [-sx * 0.3, 0.2, 1] } // stol ustida
+      : role.sit ? { up: [sx * 0.16, -1, 0.22], fo: [sx * 0.04, -0.5, 1] } // tizzada
+      : { up: [sx * 0.2, -1, 0.04], fo: [sx * 0.06, -1, 0.32] }; // tik turgan, bo'shashgan
+    aim(B[s + '_UpperArm'], fore, pose.up);
+    if (hand) aim(fore, hand, pose.fo);
     if (role.sit) {
       rotWorld(B[s + '_Thigh'], X, -1.5);
       rotWorld(B[s + '_Calf'], X, 1.45);
