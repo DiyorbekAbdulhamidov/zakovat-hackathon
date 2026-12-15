@@ -64,7 +64,7 @@ Ish va barcha ismlar to'qima. Davlat gerbi, bayrog'i va haqiqiy sud nomlari ishl
 
 ## SI vositalari
 
-Nizomning 13-bandi bo'yicha qaysi SI vositasi nima uchun ishlatilgani:
+Respublika bosqichi qoidalarining 13-bandi («Halollik va sun'iy intellekt») bo'yicha qaysi SI vositasi nima uchun ishlatilgani:
 
 | Vosita | Nima uchun |
 |---|---|
