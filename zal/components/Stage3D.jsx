@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildCourt, buildPeople, animPerson, buildEnv, blobShadows } from '@/lib/court3d';
 import { getState } from '@/lib/majlis';
+import { loadAvatars, animAvatar, avatarGavel } from '@/lib/avatars';
 
 const CAM = {
   all:   [[4.6, 2.3, 3.0], [-0.6, 1.6, -3.2]],
@@ -46,6 +47,7 @@ function World({ hi, tagRef, onLowFps, overlay, onSlow }) {
     halo.scale.set(0.9, 0.9, 1);
     return { court, people, halo, group };
   }, [gl, hi]);
+  useEffect(() => { loadAvatars(built.people.figs).catch(() => {}); }, [built]);
 
   // Chang zarrachalari deraza nurida (faqat kuchli qurilmalarda)
   const dust = useMemo(() => {
@@ -80,10 +82,12 @@ function World({ hi, tagRef, onLowFps, overlay, onSlow }) {
   useFrame((st, rawDt) => {
     const s = getState(), dt = Math.min(0.05, rawDt), t = st.clock.elapsedTime, c = cam.current, T = tmp.current;
     const portrait = size.width / size.height < 1.1;
-    const preset = CAM[s.cam] || CAM.all;
+    if (T.dbgCam === undefined) T.dbgCam = new URLSearchParams(location.search).get('cam') || '';
+    const ck = T.dbgCam || s.cam;
+    const preset = CAM[ck] || CAM.all;
     c.tPos.set(preset[0][0], preset[0][1], preset[0][2]); c.tLook.set(preset[1][0], preset[1][1], preset[1][2]);
     if (portrait) c.tPos.add(T.V2.set(0.9, 0.35, 0.5));
-    if (s.cam !== 'all' && CAM[s.cam]) c.tPos.lerp(c.tLook, portrait ? 0.46 : 0.12);
+    if (ck !== 'all' && CAM[ck]) c.tPos.lerp(c.tLook, portrait ? 0.5 : 0.4);
     const k = 1 - Math.exp(-dt * 2.4);
     c.pos.lerp(c.tPos, k); c.look.lerp(c.tLook, k);
     if (!c.drag && performance.now() - c.last > 1800) { const d = 1 - Math.min(1, dt * 1.6); c.yaw *= d; c.pitch *= d; }
@@ -91,7 +95,7 @@ function World({ hi, tagRef, onLowFps, overlay, onSlow }) {
 
     const { figs, gavel } = built.people;
     const spk = s.spk ? figs[s.spk] : null;
-    for (const key in figs) animPerson(figs[key], t, dt, spk, s.talking, T.V1, T.V2);
+    for (const key in figs) { const f = figs[key]; if (f.av) animAvatar(f, t, dt, spk, s.talking, T.V1, T.V2); else animPerson(f, t, dt, spk, s.talking, T.V1, T.V2); }
 
     // Bolg'a: sound.js dagi zarbalar bilan bir xil vaqtda
     if (s.knock !== T.lastKnock) { T.lastKnock = s.knock; T.gav = { t: 0, n: s.knockN }; }
@@ -100,7 +104,7 @@ function World({ hi, tagRef, onLowFps, overlay, onSlow }) {
       T.gav.t += dt; const p = T.gav.t / 0.42, i = Math.floor(p), f = p - i; let ang = 0;
       if (i >= T.gav.n) { T.gav = null; J.gavelBusy = false; }
       else { ang = f < 0.6 ? Math.sin(f / 0.6 * Math.PI / 2) * 0.95 : (f < 0.72 ? 0.95 * (1 - (f - 0.6) / 0.12) : 0); J.gavelBusy = true; }
-      gavel.rotation.z = -ang; J.arms[0].sh.rotation.x = J.armX - ang * 0.6; J.arms[0].el.rotation.x = J.elbow - ang * 0.4;
+      gavel.rotation.z = -ang; if (J.av) avatarGavel(J, ang); else { J.arms[0].sh.rotation.x = J.armX - ang * 0.6; J.arms[0].el.rotation.x = J.elbow - ang * 0.4; }
     }
 
     // Gapiruvchi ustida nur va ism yorlig'i
