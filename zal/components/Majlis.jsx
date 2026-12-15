@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
-import { getState, subscribe, startMajlis, sendText, skipLine, setShowResult, setVoice, STN, LEVELS } from '@/lib/majlis';
+import { getState, subscribe, startMajlis, sendText, skipLine, setShowResult, setVoice, STN, LEVELS, prefetchIntro } from '@/lib/majlis';
 
 const Stage3D = dynamic(() => import('./Stage3D'), { ssr: false, loading: () => <div className="absolute inset-0 grid place-items-center font-mono text-xs uppercase tracking-widest text-gold">Zal yuklanmoqda…</div> });
 
@@ -102,7 +102,7 @@ export default function Majlis() {
             <Btn className="text-[13px] px-3" aria-pressed={s.voiceOn} onClick={(e) => { e.stopPropagation(); setVoice(!s.voiceOn); }}>{s.voiceOn ? 'Ovoz: yoqiq' : "Ovoz: o'chiq"}</Btn>
             <Btn className="text-[13px] px-3" onClick={(e) => { e.stopPropagation(); setBayOpen(true); }}>Bayonnoma</Btn>
           </div>
-          <div aria-live="polite" className="min-h-[2.9em] whitespace-pre-wrap font-serif text-[19px] leading-snug max-md:min-h-0 max-md:text-[17px]">{s.line}</div>
+          <div aria-live="polite" className="min-h-[2.9em] whitespace-pre-wrap font-serif text-[19px] leading-snug max-md:min-h-0 max-md:text-[17px]">{s.voiceWait && !s.line ? <span className="inline-flex gap-1 pt-2">{[0, 1, 2].map((i) => <span key={i} className="size-2 animate-pulse rounded-full bg-[#7F786B]" style={{ animationDelay: i * 180 + 'ms' }} />)}</span> : s.line}</div>
           <div className="min-h-3.5 text-right font-mono text-[11px] tracking-wide text-[#7F786B]">{s.typing ? 'bosing — tezlatish' : ''}</div>
         </div>
         <div className="flex-none border-t border-line bg-[#0f0e0d] px-3 pb-2.5 pt-2">
@@ -197,6 +197,7 @@ function Intro() {
   const [role, setRole] = useState('himoya');
   const [level, setLevel] = useState('orta');
   const [voiceOn, setVoiceOn] = useState(true);
+  useEffect(() => { if (voiceOn) prefetchIntro(role); }, [role, voiceOn]);
   const go = () => { setVoice(voiceOn); startMajlis({ role, level }); };
   return (
     <Modal labelledBy="introT" wide>

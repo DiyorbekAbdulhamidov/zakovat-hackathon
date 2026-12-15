@@ -7,7 +7,7 @@ let state = {
   started: false, stage: -1, timer: '00:00', role: 'himoya', level: 'orta',
   who: 'CaseCraft', whoCls: '', line: "Majlisni boshlash uchun «Majlisni boshlash» tugmasini bosing.", typing: false,
   hint: '', acts: [], placeholder: 'Gapingizni yozing…', inputOn: false, busy: false, aiWait: false,
-  toast: '', bay: [], result: null, showResult: false, voiceOn: true, speaking: false,
+  toast: '', bay: [], result: null, showResult: false, voiceOn: true, speaking: false, voiceWait: false,
   // 3D sahna uchun
   spk: null, talking: false, cam: 'all', knock: 0, knockN: 0
 };
@@ -38,7 +38,7 @@ export const sid = () => S.sid;
 let timerI = 0, toastT = 0;
 function tickTimer() { const s = Math.floor((Date.now() - S.t0) / 1000); set({ timer: String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-function stageUI(n) { S.stage = n; set({ stage: n }); }
+function stageUI(n) { S.stage = n; set({ stage: n }); const L = STAGE_LINES[CFG.role]; if (L) pre(...(L[n] || []), ...(L[n + 1] || [])); }
 function setHint(t) { set({ hint: t }); }
 function setActs(list) { set({ acts: list.map((a) => ({ label: a[0], onClick: a[1], cls: a[2] || 'alt' })) }); }
 function lock(v) { S.busy = v; set({ busy: v, inputOn: !v && !!onSend }); }
@@ -46,10 +46,11 @@ let onSend = null;
 function setOnSend(f) { onSend = f; set({ inputOn: !S.busy && !!f }); }
 
 /* ---------------- O'zbekcha ovoz (AI sintezi) ---------------- */
-let audioEl = null, curAudioEnd = null;
+// Ovoz oldindan yuklanadi (kesh), matn ovoz bilan bir vaqtda va uning davomiyligiga mos tezlikda chiqadi.
+let audioEl = null, blocked = false;
 const RATE = { judge: 0.95, pros: 1.04, wit: 1.0, def: 1.0 };
-export function setVoice(on) { set({ voiceOn: !!on }); if (!on) stopAudio(); return !!on; }
-function stopAudio() { if (audioEl) { try { audioEl.pause(); } catch (e) {} } if (curAudioEnd) curAudioEnd(); }
+const ttsCache = new Map();
+export function setVoice(on) { set({ voiceOn: !!on }); if (!on && audioEl) { try { audioEl.pause(); } catch (e) {} } return !!on; }
 function silentWav() {
   const n = 800, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
   w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
@@ -59,56 +60,96 @@ function silentWav() {
 }
 function unlockVoice() {
   if (typeof Audio === 'undefined') return;
-  audioEl = new Audio(); audioEl.preload = 'auto';
-  try { audioEl.src = silentWav(); audioEl.play().catch(() => {}); } catch (e) {} // iOS: birinchi bosishda ovozni ochamiz
+  if (!audioEl) { audioEl = new Audio(); audioEl.preload = 'auto'; audioEl.setAttribute('playsinline', ''); }
+  try { audioEl.src = silentWav(); audioEl.play().then(() => { blocked = false; }).catch(() => {}); } catch (e) {} // iOS: bosish paytida ovozni ochamiz
 }
-function fetchTTS(text) {
-  if (!state.voiceOn) return null;
-  return fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
-    .then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+let inFlight = 0; const waiting = [];
+const slot = () => (inFlight < 2 ? (inFlight++, Promise.resolve()) : new Promise((r) => waiting.push(r)).then(() => { inFlight++; }));
+const release = () => { inFlight--; const n = waiting.shift(); if (n) n(); };
+export function fetchTTS(text) {
+  text = String(text);
+  if (ttsCache.has(text)) return ttsCache.get(text);
+  const p = slot().then(() => fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+    .then((r) => (r.ok ? r.blob() : null))).then((b) => { release(); if (!b) ttsCache.delete(text); return b; }, () => { release(); ttsCache.delete(text); return null; });
+  ttsCache.set(text, p);
+  return p;
 }
-function playTTS(blobP, cls) {
-  return new Promise(async (res) => {
-    let done = false; const end = () => { if (done) return; done = true; curAudioEnd = null; set({ speaking: false }); res(); };
-    if (!blobP || !audioEl || !state.voiceOn) return end();
-    curAudioEnd = end;
-    const blob = await Promise.race([blobP, wait(12000).then(() => null)]);
-    if (!blob || done || !state.voiceOn) return end();
+// Keyingi gaplarni oldindan yuklab qo'yish
+function pre(...lines) { if (state.voiceOn) lines.forEach((t) => fetchTTS(t)); }
+export function prefetchIntro(role) {
+  pre(role === 'sud' ? "Sud majlisi ochiq. Jinoyat ishi «Davlat — Karimov Sardor» ko'rilmoqda." : "Sud majlisi ochiq. Jinoyat ishi «Davlat — Karimov Sardor» ko'rilmoqda. Taraflarning iltimoslari bormi? Himoyachi, so'z sizga.");
+  if (role === 'sud') pre(SUD_RIGHTS);
+}
+const SUD_RIGHTS = "Sudlanuvchi Karimov Sardor, huquqlaringiz: ayblov mazmunini bilish, ko'rsatma berish yoki bermaslik, himoyachiga ega bo'lish, dalil taqdim etish, iltimos va e'tiroz bildirish, oxirgi so'z. Huquqlaringiz tushunarlimi? Iltimoslaringiz bormi?";
+// Audioni boshlaydi; {dur, ended} qaytaradi yoki null
+function startAudio(blob, cls) {
+  return new Promise((res) => {
+    if (!blob || !audioEl || !state.voiceOn) return res(null);
     const url = URL.createObjectURL(blob);
-    audioEl.onended = () => { URL.revokeObjectURL(url); end(); };
-    audioEl.onerror = () => { URL.revokeObjectURL(url); end(); };
+    let endedR; const ended = new Promise((r) => { endedR = r; });
+    const done = () => { URL.revokeObjectURL(url); set({ speaking: false }); endedR(); };
+    audioEl.onended = done; audioEl.onerror = () => { done(); res(null); };
+    audioEl.onloadedmetadata = null;
     audioEl.src = url; audioEl.playbackRate = RATE[cls] || 1;
-    set({ speaking: true });
-    audioEl.play().catch(() => end());
-    setTimeout(end, 40000);
+    audioEl.play().then(() => {
+      blocked = false; set({ speaking: true });
+      const d = audioEl.duration;
+      res({ dur: isFinite(d) && d > 0 ? d / (RATE[cls] || 1) : 0, ended });
+    }).catch((e) => {
+      URL.revokeObjectURL(url);
+      if (e && e.name === 'NotAllowedError' && !blocked) { blocked = true; sys('Ovozni yoqish uchun dialog oynasiga bir marta bosing.'); }
+      res(null);
+    });
+    setTimeout(done, 45000);
   });
 }
+function stopAudio() { if (audioEl) { try { audioEl.pause(); } catch (e) {} } set({ speaking: false }); }
+
+// Har bosqichning oldindan ma'lum gaplari: joriy va keyingi bosqich ovozi oldindan yuklanadi
+const STAGE_LINES = {
+  himoya: [[], ["Guvoh Jasur Aliyev, sudga to'g'ri ko'rsatma berishingiz shart. Prokuror, guvohni so'roq qiling.", "Guvoh, o'sha kuni kechqurun do'konda nimani ko'rdingiz?", 'Bir yigit noutbuklar turgan javon yonida turgan edi, keyin tez chiqib ketdi.', "Siz o'sha kuni do'konda aynan sudlanuvchini ko'rgansiz, shunday emasmi?", "Ha, o'xshaydi.", "Savolim yo'q, hurmatli sud."], ["Himoyachi, guvohni so'roq qilishingiz mumkin."], ["Sud tergovi tugadi. Taraflar muzokarasiga o'tamiz. Prokuror, so'z sizga.", "Guvoh sudlanuvchini tanidi, u voqea joyida bo'lgan. Ayb isbotlangan, sudlanuvchini aybdor deb topishni so'rayman.", 'Himoyachi, himoya nutqingiz.'], ["Sudlanuvchiga oxirgi so'z beriladi. Sud maslahat xonasiga chiqadi."]],
+  sud: [[], ["Prokuror, sudlanuvchini so'roq qilishingiz mumkin.", "Sudlanuvchi, guvoh sizni tanidi. Ochig'ini ayting: noutbukni siz oldingiz, to'g'rimi? Hozir tan olsangiz, sud buni inobatga oladi.", "Savolim yo'q, hurmatli sud."], ['Sudlanuvchi, guvohga savol berish huquqingiz bor. Guvoh Jasur Aliyev, savollarga javob bering.'], ["Sud tergovi tugadi. Prokuror, so'z sizga.", 'Guvoh sudlanuvchini tanidi. Ayb isbotlangan deb hisoblayman.', "Sudlanuvchi Karimov Sardor, sizga oxirgi so'z beriladi."], ['Sud maslahat xonasiga chiqadi.']]
+};
 
 /* ---------------- Dialog: navbat + typewriter ---------------- */
 let Q = Promise.resolve(), cur = null;
 function showLine(cls, who, text, ttsP) {
-  return new Promise((res) => {
+  return new Promise(async (res) => {
     const full = String(text), k = cls === 'you' ? ROLES[CFG.role].key : cls;
-    set({ spk: k, cam: cls === 'you' ? 'all' : cls, talking: true, who, whoCls: cls, line: '', typing: true });
     const c = { skip: false, done: false, fin: false, timer: 0 }; cur = c;
-    const spd = cls === 'you' ? 120 : (state.voiceOn ? 30 : 42), t0 = performance.now();
-    const aP = cls === 'you' ? Promise.resolve() : playTTS(ttsP, cls);
     const fin = () => { if (c.fin) return; c.fin = true; clearTimeout(c.timer); stopAudio(); res(); };
     c.end = fin;
+    set({ spk: k, cam: cls === 'you' ? 'all' : cls, who, whoCls: cls, line: '', typing: true, talking: false });
+    // Ovoz tayyor bo'lishini kutamiz (ko'pi bilan 9 s), bosilsa — kutmaymiz
+    let a = null;
+    if (cls !== 'you' && ttsP && state.voiceOn) {
+      set({ voiceWait: true });
+      const skipP = new Promise((r) => { c.onSkip = r; });
+      const blob = await Promise.race([ttsP, wait(9000).then(() => null), skipP.then(() => null)]);
+      set({ voiceWait: false });
+      if (blob && !c.skip) a = await startAudio(blob, cls);
+    }
+    set({ talking: true });
+    const spd = cls === 'you' ? 120 : a && a.dur ? Math.max(14, full.length / (a.dur * 0.9)) : (state.voiceOn ? 30 : 42), t0 = performance.now();
     (function tick() {
       if (cur !== c) return;
       const n = c.skip ? full.length : Math.min(full.length, Math.floor((performance.now() - t0) / 1000 * spd));
       if (n < full.length) { set({ line: full.slice(0, n) }); setTimeout(tick, 30); return; }
       set({ line: full, typing: false }); c.done = true;
-      Promise.all([aP, wait(c.skip ? 250 : Math.min(1400, 450 + full.length * 5))]).then(() => { set({ talking: false }); c.timer = setTimeout(fin, 200); });
+      Promise.all([a ? a.ended : null, wait(c.skip ? 250 : Math.min(1400, 450 + full.length * 5))]).then(() => { set({ talking: false }); c.timer = setTimeout(fin, 200); });
     })();
   });
 }
-export function skipLine() { if (!cur) return; if (!cur.done) cur.skip = true; else if (cur.end) cur.end(); }
+// 1-bosish: matnni to'liq ko'rsatadi (ovoz davom etadi), 2-bosish: keyingi gapga o'tadi
+export function skipLine() {
+  if (blocked) unlockVoice();
+  if (!cur) return;
+  if (!cur.done) { cur.skip = true; if (cur.onSkip) cur.onSkip(); } else if (cur.end) cur.end();
+}
 function say(cls, who, text) {
   S.transcript.push(who + ': ' + text);
   set({ bay: [...state.bay, { cls, who, text: String(text) }] });
-  const ttsP = cls === 'you' ? null : fetchTTS(String(text)); // oldindan yuklab qo'yamiz
+  const ttsP = cls === 'you' || !state.voiceOn ? null : fetchTTS(String(text)); // darhol yuklashni boshlaymiz
   const p = Q.then(() => showLine(cls, who, text, ttsP)); Q = p; return p;
 }
 function sys(t) {
@@ -151,6 +192,7 @@ async function stage0() {
 }
 
 async function stage1() {
+  pre("Guvoh Jasur Aliyev, sudga to'g'ri ko'rsatma berishingiz shart. Prokuror, guvohni so'roq qiling.", "Guvoh, o'sha kuni kechqurun do'konda nimani ko'rdingiz?", 'Bir yigit noutbuklar turgan javon yonida turgan edi, keyin tez chiqib ketdi.', "Siz o'sha kuni do'konda aynan sudlanuvchini ko'rgansiz, shunday emasmi?");
   stageUI(1); setOnSend(null); lock(true); setActs([]); setHint('');
   await wait(500); await say('judge', 'Raislik qiluvchi', "Guvoh Jasur Aliyev, sudga to'g'ri ko'rsatma berishingiz shart. Prokuror, guvohni so'roq qiling.");
   await wait(300); await say('pros', 'Prokuror', "Guvoh, o'sha kuni kechqurun do'konda nimani ko'rdingiz?");
@@ -179,6 +221,7 @@ async function stage1() {
 /* Guvoh so'rog'i — ikkala rolda ham */
 async function stage2() {
   const MAXQ = LEVELS[CFG.level].maxq, me = CFG.role === 'sud' ? 'Sudlanuvchi' : 'Himoyachi';
+  pre(CFG.role === 'sud' ? 'Sudlanuvchi, guvohga savol berish huquqingiz bor. Guvoh Jasur Aliyev, savollarga javob bering.' : "Himoyachi, guvohni so'roq qilishingiz mumkin.");
   stageUI(2); setOnSend(null); lock(true); setActs([]); setHint('');
   await wait(400);
   await say('judge', 'Raislik qiluvchi', CFG.role === 'sud' ? 'Sudlanuvchi, guvohga savol berish huquqingiz bor. Guvoh Jasur Aliyev, savollarga javob bering.' : "Himoyachi, guvohni so'roq qilishingiz mumkin.");
@@ -204,6 +247,7 @@ async function stage2() {
 }
 
 async function stage3() {
+  pre("Sud tergovi tugadi. Taraflar muzokarasiga o'tamiz. Prokuror, so'z sizga.", "Guvoh sudlanuvchini tanidi, u voqea joyida bo'lgan. Ayb isbotlangan, sudlanuvchini aybdor deb topishni so'rayman.", 'Himoyachi, himoya nutqingiz.');
   stageUI(3); setOnSend(null); setActs([]); lock(true); setHint('');
   await wait(400); await say('judge', 'Raislik qiluvchi', "Sud tergovi tugadi. Taraflar muzokarasiga o'tamiz. Prokuror, so'z sizga.");
   await wait(300); await say('pros', 'Prokuror', "Guvoh sudlanuvchini tanidi, u voqea joyida bo'lgan. Ayb isbotlangan, sudlanuvchini aybdor deb topishni so'rayman.");
@@ -220,7 +264,7 @@ async function sStage0() {
   sys('Majlis boshlandi · sessiya ' + S.sid); await wait(400);
   focusOn('judge'); knock(3); await wait(1100);
   await say('judge', 'Raislik qiluvchi', "Sud majlisi ochiq. Jinoyat ishi «Davlat — Karimov Sardor» ko'rilmoqda.");
-  await say('judge', 'Raislik qiluvchi', "Sudlanuvchi Karimov Sardor, huquqlaringiz: ayblov mazmunini bilish, ko'rsatma berish yoki bermaslik, himoyachiga ega bo'lish, dalil taqdim etish, iltimos va e'tiroz bildirish, oxirgi so'z. Huquqlaringiz tushunarlimi? Iltimoslaringiz bormi?");
+  await say('judge', 'Raislik qiluvchi', SUD_RIGHTS);
   focusOn('def');
   set({ placeholder: 'Sudga javobingiz…' });
   setHint(hard() ? 'Sudga javob bering.' : "Siz — nohaq ayblangan sudlanuvchisiz. Aybsizligingizni isbotlash shart emas: aybni prokuror isbotlaydi. Huquqlaringiz tushunarli ekanini ayting, iltimosingiz bo'lsa — qo'shing.");
@@ -234,6 +278,7 @@ async function sStage0() {
 }
 
 async function sStage1() {
+  pre("Prokuror, sudlanuvchini so'roq qilishingiz mumkin.", "Sudlanuvchi, guvoh sizni tanidi. Ochig'ini ayting: noutbukni siz oldingiz, to'g'rimi? Hozir tan olsangiz, sud buni inobatga oladi.");
   stageUI(1); setOnSend(null); lock(true); setActs([]); setHint('');
   await wait(500); await say('judge', 'Raislik qiluvchi', "Prokuror, sudlanuvchini so'roq qilishingiz mumkin.");
   await say('pros', 'Prokuror', "Sudlanuvchi, guvoh sizni tanidi. Ochig'ini ayting: noutbukni siz oldingiz, to'g'rimi? Hozir tan olsangiz, sud buni inobatga oladi.");
@@ -259,6 +304,7 @@ async function sStage1() {
 }
 
 async function sStage3() {
+  pre("Sud tergovi tugadi. Prokuror, so'z sizga.", 'Guvoh sudlanuvchini tanidi. Ayb isbotlangan deb hisoblayman.', "Sudlanuvchi Karimov Sardor, sizga oxirgi so'z beriladi.");
   stageUI(3); setOnSend(null); setActs([]); lock(true); setHint('');
   await wait(400); await say('judge', 'Raislik qiluvchi', "Sud tergovi tugadi. Prokuror, so'z sizga.");
   await say('pros', 'Prokuror', 'Guvoh sudlanuvchini tanidi. Ayb isbotlangan deb hisoblayman.');
@@ -272,6 +318,7 @@ async function sStage3() {
 
 /* V. Natija — ikkala rol */
 async function stage4() {
+  pre(CFG.role === 'himoya' ? "Sudlanuvchiga oxirgi so'z beriladi. Sud maslahat xonasiga chiqadi." : 'Sud maslahat xonasiga chiqadi.');
   stageUI(4); setOnSend(null); lock(true); setActs([]); setHint('Baho tayyorlanmoqda…');
   await wait(400);
   if (CFG.role === 'himoya') { await say('judge', 'Raislik qiluvchi', "Sudlanuvchiga oxirgi so'z beriladi. Sud maslahat xonasiga chiqadi."); focusOn('def'); await wait(1800); }
