@@ -1,6 +1,6 @@
 # Uchinchi tomon litsenziyalari
 
-Loyihada quyidagi ochiq litsenziyali (MIT) npm kutubxonalari ishlatilgan. Ular bilan birga keladigan ichki bog'liqliklar ro'yxati va versiyalari `package-lock.json` da. Bitta tashqi asset to'plami ishlatilgan: Microsoft Rocketbox odam modellari (MIT, pastda). Boshqa barcha narsa (3D zal, mebel, teksturalar, tovushlar) shu repozitoriydagi kod bilan yaratilgan: three.js primitivlari, `<canvas>` orqali chizilgan teksturalar va WebAudio sintezi. Musiqa yoki shrift fayllari yo'q.
+Loyihada quyidagi ochiq litsenziyali (MIT) npm kutubxonalari ishlatilgan. Ular bilan birga keladigan ichki bog'liqliklar ro'yxati va versiyalari `package-lock.json` da. Tashqi asset sifatida Microsoft Rocketbox odam modellari (MIT) va Meta MMS-TTS o'zbekcha nutq modeli (CC BY-NC 4.0) ishlatilgan; ovoz modelini brauzerda ishga tushirish uchun ONNX Runtime Web (MIT) fayllari `public/ort/` ga qo'yilgan (pastda). Boshqa barcha narsa (3D zal, mebel, teksturalar, tovushlar) shu repozitoriydagi kod bilan yaratilgan: three.js primitivlari, `<canvas>` orqali chizilgan teksturalar va WebAudio sintezi. Musiqa yoki shrift fayllari yo'q.
 
 ## three.js
 
@@ -177,3 +177,40 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## ONNX Runtime Web
+
+- Paket: `onnxruntime-web@1.31.1` — `dist/` dan uchta fayl `public/ort/` ga o'zgarishsiz nusxalangan (o'zbekcha ovoz modelini brauzerda ishlatish).
+- Litsenziya: MIT
+
+```
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## MMS-TTS, o'zbekcha (Meta) — ovoz modeli
+
+- Manba: https://huggingface.co/facebook/mms-tts-uzb-script_cyrillic (Massively Multilingual Speech loyihasi)
+- Fayllar: `public/tts/uz_q.onnx` (model), `public/tts/uz_tok.json` (belgilar lug'ati), `public/voice/*.mp3` (shu model bilan yozilgan oldindan ma'lum gaplar).
+- O'zgartirishlar: model PyTorch'dan ONNX formatiga o'girilgan va og'irliklari int8 ga kvantlangan (dinamik kvantlash). Lug'atdan faqat `vocab` qismi olingan.
+- Litsenziya: CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/) — faqat notijorat foydalanish. CaseCraft o'quv loyihasi sifatida notijorat; tijorat versiyasida bu model litsenziyasi tijoratga ruxsat beruvchi model bilan almashtirilishi kerak.
+- Iqtibos: Pratap V. va boshq., «Scaling Speech Technology to 1,000+ Languages», arXiv:2305.13516 (2023).

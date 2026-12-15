@@ -27,7 +27,7 @@ Kirish oynasida rol va daraja tanlanadi:
 
 Har ikki rolda 5 bosqich, AI ishlamasa zaxira javoblar va baholash.
 
-**O'zbekcha ovoz**: sudya, prokuror va guvoh gaplari `api/tts.js` orqali Fish Audio (`fish-audio/s3-pro-free`, Vercel AI Gateway) bilan o'qiladi. Kirish oynasida va dialog panelida o'chirib qo'yish mumkin. Ovoz ishlamasa majlis matn bilan davom etadi.
+**O'zbekcha ovoz**: sudya, prokuror va guvoh gaplarini Meta'ning ochiq o'zbekcha nutq modeli MMS-TTS (`facebook/mms-tts-uzb-script_cyrillic`) o'qiydi. Tashqi ovoz API'si yo'q: oldindan yozilgan gaplar shu model bilan mp3 ga yozib qo'yilgan (`public/voice`), AI yozgan gaplar esa brauzerning o'zida (Web Worker + ONNX Runtime Web, `public/tts`) sintez qilinadi. Matn lotindan kirillga o'giriladi, raqamlar so'z bilan o'qiladi. Model bitta ovozli — rollar ovoz balandligi va tezligi bilan farqlanadi. Kirish oynasida va dialog panelida o'chirib qo'yish mumkin. Ovoz ishlamasa majlis matn bilan davom etadi.
 
 ## Tuzilma
 
@@ -41,6 +41,9 @@ zal/
   lib/avatars.js        Rocketbox modellarini yuklash, poza va animatsiya
   lib/sound.js          bolg'a tovushi (WebAudio sintezi)
   public/models/        Rocketbox modellari (FBX + kichraytirilgan teksturalar)
+  public/tts/           o'zbekcha ovoz modeli (MMS-TTS, ONNX), matn tayyorlash va worker
+  public/ort/           ONNX Runtime Web (modelni brauzerda ishlatish)
+  public/voice/         oldindan yozilgan gaplar ovozi (mp3, shu model bilan)
   pages/api/ai.js       Vercel funksiyasi: sudya, guvoh, baholovchi rollari va anonim log
   public/matn.html      matnli versiya, zaxira (WebGL bo'lmasa shu yerga o'tkaziladi)
 ```
@@ -69,7 +72,7 @@ Deploy: `zal/` papkasidan `vercel --prod` (Vercel loyihasi `casecraft-zal`).
 
 ## Ochiqlik
 
-Sahifada yozilgan: «Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi, ovozini AI (Fish Audio) o'qiydi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas.»
+Sahifada yozilgan: «Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi, ovozini ochiq o'zbekcha model (Meta MMS-TTS) brauzerning o'zida o'qiydi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas.»
 
 Ish va barcha ismlar to'qima. Davlat gerbi, bayrog'i va haqiqiy sud nomlari ishlatilmagan.
 
@@ -81,7 +84,7 @@ Respublika bosqichi qoidalarining 13-bandi («Halollik va sun'iy intellekt») bo
 |---|---|
 | Claude Code (Anthropic) | Kod yozish: Next.js/Tailwind UI, 3D sahna, personajlar, majlis oqimini 3D'ga ko'chirish, README va hujjatlar. Commitlarda `Co-Authored-By: Claude` qatori bor. |
 | Gemini 2.5 Flash (Vercel AI Gateway orqali) | Mahsulot ichida: sudya, guvoh va (teskari rolda) prokuror reaksiyasi hamda baho tavsiyasi. Prokurorning asosiy gaplari kodda oldindan yozilgan. |
-| Fish Audio S3 Pro (Vercel AI Gateway orqali) | Mahsulot ichida: sudya, prokuror va guvoh gaplarini o'zbekcha ovozda o'qish. |
+| Meta MMS-TTS, o'zbekcha (ochiq model, CC BY-NC 4.0) | Mahsulot ichida: sudya, prokuror va guvoh gaplarini o'zbekcha ovozda o'qish. Model ONNX ga o'girilib, int8 ga siqilgan va brauzerda ishlaydi. Hakaton davomida avval Fish Audio sinab ko'rildi; talaffuzi chet elcha bo'lgani va bepul limitga tushgani uchun almashtirildi. |
 
 Himoyachi rolining ssenariysi, to'qima ish, baholash mezonlari va promptlar saralash bosqichidagi matnli versiyadan olingan. Sudlanuvchi (teskari rol) ssenariysi, daraja qoidalari va ularning promptlari hakaton davomida qo'shildi.
 
