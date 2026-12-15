@@ -19,7 +19,15 @@ Saralash bosqichida majlis faqat matnli chat ko'rinishida edi (`matn.html`, repo
 
 «Burilish» sharti (talaba majlisni oxirigacha o'tishi) uchun: kirish oynasida qisqa yo'riqnoma, har bosqichda sariq nuqtali ko'rsatma, tayyor tugmalar va bosqich indikatori (I–V).
 
-Majlis mantig'i `majlis.html` bilan bir xil: 5 bosqich, prokurorning yo'naltiruvchi savoli (e'tiroz tuzog'i), guvohga ko'pi bilan 5 savol (`MAXQ=5`), yashirin fakt (singan ko'zoynak), AI ishlamasa zaxira javoblar va baholash.
+Kirish oynasida rol va daraja tanlanadi:
+
+- **Himoyachi** — `majlis.html` oqimi: prokurorning yo'naltiruvchi savoli (e'tiroz tuzog'i), guvoh so'rog'i, yashirin fakt (singan ko'zoynak), himoya nutqi.
+- **Sudlanuvchi (teskari rol)** — «Burilish»dan chiqqan rejim: talaba nohaq ayblangan sudlanuvchi. Sudya huquqlarni tushuntiradi, prokuror bosim bilan tan olishga undaydi (ko'rsatma bermaslik huquqi va aybsizlik prezumpsiyasi), guvoh so'rog'i, oxirgi so'z. Baho mezonlari alohida.
+- **Daraja**: Oson (batafsil maslahat, tayyor tugmalar, 6 savol), O'rta (5 savol), Qiyin (ko'rsatmasiz, qat'iy sudya va guvoh, 3 savol). Daraja AI promptiga ham uzatiladi.
+
+Har ikki rolda 5 bosqich, AI ishlamasa zaxira javoblar va baholash.
+
+**O'zbekcha ovoz**: sudya, prokuror va guvoh gaplari `api/tts.js` orqali Fish Audio (`fish-audio/s3-pro-free`, Vercel AI Gateway) bilan o'qiladi. Kirish oynasida va dialog panelida o'chirib qo'yish mumkin. Ovoz ishlamasa majlis matn bilan davom etadi.
 
 ## Tuzilma
 
@@ -61,7 +69,7 @@ Deploy: `zal/` papkasidan `vercel --prod` (Vercel loyihasi `casecraft-zal`).
 
 ## Ochiqlik
 
-Sahifada yozilgan: «Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas.»
+Sahifada yozilgan: «Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi, ovozini AI (Fish Audio) o'qiydi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas.»
 
 Ish va barcha ismlar to'qima. Davlat gerbi, bayrog'i va haqiqiy sud nomlari ishlatilmagan.
 
@@ -72,9 +80,10 @@ Respublika bosqichi qoidalarining 13-bandi («Halollik va sun'iy intellekt») bo
 | Vosita | Nima uchun |
 |---|---|
 | Claude Code (Anthropic) | Kod yozish: Next.js/Tailwind UI, 3D sahna, personajlar, majlis oqimini 3D'ga ko'chirish, README va hujjatlar. Commitlarda `Co-Authored-By: Claude` qatori bor. |
-| Gemini 2.5 Flash (Vercel AI Gateway orqali) | Mahsulot ichida: sudya va guvoh javoblari hamda baho tavsiyasi. Prokuror gaplari kodda oldindan yozilgan. |
+| Gemini 2.5 Flash (Vercel AI Gateway orqali) | Mahsulot ichida: sudya, guvoh va (teskari rolda) prokuror reaksiyasi hamda baho tavsiyasi. Prokurorning asosiy gaplari kodda oldindan yozilgan. |
+| Fish Audio S3 Pro (Vercel AI Gateway orqali) | Mahsulot ichida: sudya, prokuror va guvoh gaplarini o'zbekcha ovozda o'qish. |
 
-Majlis ssenariysi, to'qima ish, baholash mezonlari va promptlar saralash bosqichidagi matnli versiyadan o'zgarishsiz olingan.
+Himoyachi rolining ssenariysi, to'qima ish, baholash mezonlari va promptlar saralash bosqichidagi matnli versiyadan olingan. Sudlanuvchi (teskari rol) ssenariysi, daraja qoidalari va ularning promptlari hakaton davomida qo'shildi.
 
 ## Litsenziyalar
 
