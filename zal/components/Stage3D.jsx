@@ -24,7 +24,7 @@ function Bloom() {
   const composer = useMemo(() => {
     const c = new EffectComposer(gl);
     c.addPass(new RenderPass(scene, camera));
-    c.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.4, 0.5, 0.95));
+    c.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.45, 1.0));
     c.addPass(new OutputPass());
     return c;
   }, [gl, scene, camera]);
@@ -148,7 +148,7 @@ export default function Stage3D({ tagRef, onLowFps, overlay }) {
   const [hi] = useState(() => typeof window !== 'undefined' && !window.matchMedia('(pointer:coarse)').matches);
   const [dpr, setDpr] = useState(() => (typeof window === 'undefined' ? 1 : Math.min(window.devicePixelRatio || 1, hi ? 2 : 1.5)));
   return (
-    <Canvas shadows={hi ? 'soft' : false} dpr={dpr} camera={{ fov: 50, near: 0.1, far: 60, position: [6, 3, 5] }}
+    <Canvas shadows={hi ? 'percentage' : false} dpr={dpr} camera={{ fov: 50, near: 0.1, far: 60, position: [6, 3, 5] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl, scene }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.0; scene.background = new THREE.Color(0x1d150f); }}
       style={{ touchAction: 'none', cursor: 'grab' }} aria-label="3D sud zali">

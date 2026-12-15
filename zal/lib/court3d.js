@@ -122,7 +122,7 @@ export function buildCourt(renderer, hi) {
     black: std({ color: 0x141110, roughness: 0.4 }),
     green: std({ color: 0x1d5a39, emissive: 0x0b2a18, roughness: 0.25, metalness: 0.2 }),
     glass: std({ color: 0xdfeef5, transparent: true, opacity: 0.35, roughness: 0.05 }),
-    win: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.6, 1.7) }),
+    win: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 1.22, 1.3) }),
     bulb: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.5, 1.6) }),
     med: std({ map: ctex(512, 512, texMed), roughness: 0.4, metalness: 0.3, emissive: 0x1a0f05 }),
     plate: std({ map: ctex(512, 96, texPlate('RAISLIK QILUVCHI')), roughness: 0.35, metalness: 0.6 }),
@@ -182,7 +182,7 @@ export function buildCourt(renderer, hi) {
 
   // Derazalar (chap devor) va yorug'lik nurlari
   const shaftT = ctex(64, 256, texShaft);
-  const shaftM = new THREE.MeshBasicMaterial({ map: shaftT, color: 0xfff1d8, transparent: true, opacity: hi ? 0.09 : 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const shaftM = new THREE.MeshBasicMaterial({ map: shaftT, color: 0xfff1d8, transparent: true, opacity: hi ? 0.045 : 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const dir = new THREE.Vector3(1, -0.78, 0.18).normalize();
   [-4.6, -1.2, 2.2].forEach((z) => {
     mesh(room, new THREE.PlaneGeometry(1.5, 3.0), M.win, -7.95, 3.4, z, { ry: Math.PI / 2, noCast: true });
