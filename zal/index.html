@@ -107,9 +107,11 @@ body.turn textarea:not(:disabled){border-color:var(--gold);box-shadow:0 0 0 3px 
   .brand{font-size:19px}.brand small{display:none}
   #stname{display:none}
   .dots span{min-width:22px;height:22px;font-size:10px}
-  #stage{flex:0 0 52%}
+  #stage{flex:0 0 46%}
   #panel{position:relative;left:auto;bottom:auto;transform:none;width:100%;max-height:none;flex:1 1 auto;min-height:0;border-radius:0;border-width:1px 0 0;box-shadow:none}
-  #line{font-size:17px}
+  #line{font-size:17px;min-height:0}
+  #dlg{padding:8px 14px 4px}
+  .dhead button{min-height:44px;padding:0 10px}
   .foot{font-size:10.5px}
   #case{width:auto;max-width:calc(100% - 24px)}
   #case>button{min-height:40px;font-size:13px}
@@ -168,7 +170,7 @@ body.turn textarea:not(:disabled){border-color:var(--gold);box-shadow:0 0 0 3px 
     <div id="dlg" title="Matnni tezlatish uchun bosing">
       <div class="dhead">
         <span id="who">CaseCraft</span>
-        <button class="alt" id="voiceBtn" hidden aria-pressed="false">Ovoz: o'chiq</button>
+        <button class="alt" id="voiceBtn" hidden aria-pressed="false">Ovoz</button>
         <button class="alt" id="bayBtn">Bayonnoma</button>
       </div>
       <div id="line" aria-live="polite">Majlisni boshlash uchun «Majlisni boshlash» tugmasini bosing.</div>
@@ -261,8 +263,10 @@ var CAM = {
   def:   [[3.7, 2.3, 2.4], [5.6, 1.15, -2.6]]
 };
 var cam = { pos: new THREE.Vector3(5.6, 2.9, 4.6), look: new THREE.Vector3(-0.6, 1.6, -3.2), tPos: new THREE.Vector3(), tLook: new THREE.Vector3(), yaw: 0, pitch: 0, drag: false, last: 0 };
-function camTo(k) { var c = CAM[k] || CAM.all; cam.tPos.set(c[0][0], c[0][1], c[0][2]); cam.tLook.set(c[1][0], c[1][1], c[1][2]); }
+var camOff = new THREE.Vector3();
+function camTo(k) { var c = CAM[k] || CAM.all; cam.tPos.set(c[0][0], c[0][1], c[0][2]).add(camOff); cam.tLook.set(c[1][0], c[1][1], c[1][2]); if (k && k !== 'all' && CAM[k]) cam.tPos.lerp(cam.tLook, camOff.x ? 0.46 : 0.12); }
 camTo('all');
+function focusOn(k) { spkKey = k; talking = false; camTo(k); if (figs[k]) { tagEl.textContent = figs[k].label; tagEl.className = k + (tagEl.classList.contains('show') ? ' show' : ''); } }
 
 function ctex(w, h, draw, rx, ry) {
   var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -554,7 +558,9 @@ function resize() {
   var w = stageEl.clientWidth || 1, h = stageEl.clientHeight || 1;
   R.setSize(w, h, false); camera.aspect = w / h;
   var vf = 2 * Math.atan(Math.tan(34 * Math.PI / 180) / camera.aspect) * 180 / Math.PI;
-  camera.fov = Math.max(46, Math.min(78, vf));
+  camera.fov = Math.max(46, Math.min(74, vf));
+  if (camera.aspect < 1.1) camOff.set(0.9, 0.35, 0.5); else camOff.set(0, 0, 0);
+  camTo(spkKey === 'you' || !spkKey ? 'all' : spkKey);
   var overlay = getComputedStyle($('panel')).position === 'absolute';
   if (overlay) camera.setViewOffset(w, h, 0, h * 0.16, w, h); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
@@ -695,7 +701,7 @@ function findVoice() {
 if ('speechSynthesis' in window) { findVoice(); if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', findVoice); }
 $('voiceBtn').onclick = function (e) {
   e.stopPropagation(); voiceOn = !voiceOn && !!uzVoice;
-  this.textContent = voiceOn ? 'Ovoz: yoqiq' : "Ovoz: o'chiq"; this.setAttribute('aria-pressed', voiceOn);
+  this.textContent = voiceOn ? 'Ovoz: yoqiq' : 'Ovoz'; this.setAttribute('aria-pressed', voiceOn);
   if (!voiceOn) try { speechSynthesis.cancel(); } catch (x) {}
 };
 function speak(t) {
@@ -829,7 +835,7 @@ var MAXQ = 5;
 async function stage2() {
   stageUI(2); onSend = null; lock(true); setActs([]); setHint('');
   await wait(400); await say('judge', 'Raislik qiluvchi', "Himoyachi, guvohni so'roq qilishingiz mumkin.");
-  camTo('wit'); spkKey = 'wit'; talking = false;
+  focusOn('wit');
   inp.placeholder = 'Guvohga savolingiz…';
   setHint("Guvohga savol bering (ko'pi bilan " + MAXQ + " ta). Ochiq savollar ko'proq ma'lumot beradi. Tugatgach — «So'roqni tugatish».");
   setActs([["So'roqni tugatish", function () { stage3(); }]]);
@@ -862,7 +868,7 @@ async function stage3() {
 async function stage4() {
   stageUI(4); onSend = null; lock(true); setActs([]); setHint('Baho tayyorlanmoqda…');
   await wait(400); await say('judge', 'Raislik qiluvchi', "Sudlanuvchiga oxirgi so'z beriladi. Sud maslahat xonasiga chiqadi.");
-  camTo('def'); spkKey = 'def'; talking = false; await wait(1600); camTo('judge'); spkKey = 'judge';
+  focusOn('def'); await wait(1600); focusOn('judge');
   var facts = "Kod qayd etgan faktlar: e'tiroz — " + (S.objWhen || "yo'q") + "; yashirin fakt (singan ko'zoynak) ochildimi — " + (S.revealed ? 'ha' : "yo'q") + '; guvohga savollar soni — ' + S.questions + '.';
   var d = await ai('evaluate', facts + '\n\nBayonnoma:\n' + S.transcript.join('\n'), null);
   if (!d || !d.scores) d = { scores: [{ name: 'Protsessual hushyorlik', score: S.objected ? 2.5 : 0.5, quote: '—', advice: S.objected ? "Tuzoqni to'g'ri sezdingiz." : "Yo'naltiruvchi savolga e'tiroz bildirish kerak edi." }, { name: "Guvoh so'rog'i", score: S.revealed ? 2.5 : 1, quote: '—', advice: S.revealed ? "Ko'rish sharoitini ochib berdingiz." : "Guvohning ko'rish sharoitini so'rang." }], summary: "AI baholovchi vaqtincha ishlamadi, faqat kod qayd etgan faktlar bo'yicha baho berildi." };
