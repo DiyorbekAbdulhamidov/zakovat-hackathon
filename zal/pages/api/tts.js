@@ -11,11 +11,17 @@ export default async function handler(req, res) {
   try {
     let buf = cache.get(text);
     if (!buf) {
-      const r = await fetch('https://ai-gateway.vercel.sh/v4/ai/speech-model', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'ai-gateway-protocol-version': '0.0.1', 'ai-speech-model-specification-version': '4', 'ai-model-id': 'fish-audio/s3-pro-free', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, outputFormat: 'mp3' })
-      });
+      // Bepul model limiti (429) bo'lsa, biroz kutib qayta urinamiz
+      let r;
+      for (let i = 0; i < 4; i++) {
+        r = await fetch('https://ai-gateway.vercel.sh/v4/ai/speech-model', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token, 'ai-gateway-protocol-version': '0.0.1', 'ai-speech-model-specification-version': '4', 'ai-model-id': 'fish-audio/s3-pro-free', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, outputFormat: 'mp3' })
+        });
+        if (r.status !== 429 && r.status < 500) break;
+        await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
+      }
       if (!r.ok) throw new Error('tts ' + r.status);
       const j = await r.json();
       if (!j.audio) throw new Error('tts empty');

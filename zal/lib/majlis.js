@@ -63,14 +63,21 @@ function unlockVoice() {
   if (!audioEl) { audioEl = new Audio(); audioEl.preload = 'auto'; audioEl.setAttribute('playsinline', ''); }
   try { audioEl.src = silentWav(); audioEl.play().then(() => { blocked = false; }).catch(() => {}); } catch (e) {} // iOS: bosish paytida ovozni ochamiz
 }
+// Oldindan yozilgan gaplar — tayyor mp3 (public/voice); faqat AI yozgan gaplar jonli sintez qilinadi
+let manifestP = null;
+const manifest = () => manifestP || (manifestP = fetch('/voice/manifest.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+if (typeof window !== 'undefined') manifest();
 let inFlight = 0; const waiting = [];
-const slot = () => (inFlight < 2 ? (inFlight++, Promise.resolve()) : new Promise((r) => waiting.push(r)).then(() => { inFlight++; }));
+const slot = () => (inFlight < 1 ? (inFlight++, Promise.resolve()) : new Promise((r) => waiting.push(r)).then(() => { inFlight++; }));
 const release = () => { inFlight--; const n = waiting.shift(); if (n) n(); };
 export function fetchTTS(text) {
   text = String(text);
   if (ttsCache.has(text)) return ttsCache.get(text);
-  const p = slot().then(() => fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
-    .then((r) => (r.ok ? r.blob() : null))).then((b) => { release(); if (!b) ttsCache.delete(text); return b; }, () => { release(); ttsCache.delete(text); return null; });
+  const p = manifest().then((m) => {
+    if (m[text]) return fetch('/voice/' + m[text] + '.mp3').then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+    return slot().then(() => fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+      .then((r) => (r.ok ? r.blob() : null))).then((b) => { release(); return b; }, () => { release(); return null; });
+  }).then((b) => { if (!b) ttsCache.delete(text); return b; });
   ttsCache.set(text, p);
   return p;
 }
@@ -120,12 +127,12 @@ function showLine(cls, who, text, ttsP) {
     const fin = () => { if (c.fin) return; c.fin = true; clearTimeout(c.timer); stopAudio(); res(); };
     c.end = fin;
     set({ spk: k, cam: cls === 'you' ? 'all' : cls, who, whoCls: cls, line: '', typing: true, talking: false });
-    // Ovoz tayyor bo'lishini kutamiz (ko'pi bilan 9 s), bosilsa — kutmaymiz
+    // Ovoz tayyor bo'lishini kutamiz (ko'pi bilan 13 s), bosilsa — kutmaymiz
     let a = null;
     if (cls !== 'you' && ttsP && state.voiceOn) {
       set({ voiceWait: true });
       const skipP = new Promise((r) => { c.onSkip = r; });
-      const blob = await Promise.race([ttsP, wait(9000).then(() => null), skipP.then(() => null)]);
+      const blob = await Promise.race([ttsP, wait(13000).then(() => null), skipP.then(() => null)]);
       set({ voiceWait: false });
       if (blob && !c.skip) a = await startAudio(blob, cls);
     }
