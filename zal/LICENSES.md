@@ -150,7 +150,7 @@ SOFTWARE.
 ## Microsoft Rocketbox Avatar Library (3D odam modellari)
 
 - Manba: https://github.com/microsoft/Microsoft-Rocketbox (`Assets/Avatars`)
-- Fayllar: `public/models/` — Business_Male_01 (himoyachi), Business_Male_02 (prokuror), Business_Male_03 (raislik qiluvchi), Male_Adult_08 (guvoh), Male_Adult_09 (sudlanuvchi).
+- Fayllar: `public/models/` — Business_Male_01 (himoyachi), Business_Male_02 (prokuror), Business_Male_03 (raislik qiluvchi), Male_Adult_08 (guvoh), Male_Adult_09 (sudlanuvchi), Business_Female_01 (sud majlisi kotibi), Male_Adult_07 (jabrlanuvchi va fuqaroviy da'vogar vakili).
 - O'zgartirishlar: FBX fayllar o'zgarishsiz; teksturalar (TGA) 512 px JPG va 256 px PNG ga kichraytirilgan, normal va specular teksturalar olinmagan. Poza va animatsiya brauzerda kod bilan beriladi.
 - Litsenziya: MIT
 

@@ -8,7 +8,9 @@ const ROLES = {
   pros: { n: 'Business_Male_02', c: 'm008' },
   wit: { n: 'Male_Adult_08', c: 'm014' },
   def: { n: 'Male_Adult_09', c: 'm017', sit: true },
-  you: { n: 'Business_Male_01', c: 'm005' }
+  you: { n: 'Business_Male_01', c: 'm005' },
+  sec: { n: 'Business_Female_01', c: 'f014', sit: true, seat: 0.55 },
+  vic: { n: 'Male_Adult_07', c: 'm013', sit: true, seat: 0.55 }
 };
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -75,7 +77,7 @@ export async function loadAvatars(figs) {
     f.body.visible = false;
     f.g.add(root);
     // o'tirganlar: chanoq o'rindiq balandligiga tushiriladi
-    if (role.sit) root.position.y = (key === 'judge' ? 0.55 : 0.92) - av.pelvisY;
+    if (role.sit) root.position.y = (role.seat || (key === 'judge' ? 0.55 : 0.92)) - av.pelvisY;
     f.av = av; f.head = av.B.Head;
   });
   await Promise.all(jobs);

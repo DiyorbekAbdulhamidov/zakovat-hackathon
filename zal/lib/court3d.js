@@ -273,6 +273,27 @@ export function buildCourt(renderer, hi) {
   mesh(dk, rb(1.6, 0.08, 0.5, 0.02), M.mid, 0, 0.46, -0.45); mesh(dk, rb(1.6, 0.7, 0.08, 0.02), M.mid, 0, 0.82, -0.72);
   instanced(dk, rb(0.07, 0.42, 0.07, 0.01), M.dark, [[-0.7, 0.21, -0.3], [0.7, 0.21, -0.3], [-0.7, 0.21, -0.65], [0.7, 0.21, -0.65]]);
 
+  // Sud majlisi kotibi: yon stol, monitor, klaviatura, stul
+  const kt = new THREE.Group(); kt.position.set(-5.9, 0, -3.7); kt.rotation.y = Math.PI / 2 - 0.35; room.add(kt);
+  mesh(kt, rb(1.5, 0.06, 0.75, 0.02), M.mid, 0, 0.76, 0);
+  mesh(kt, rb(1.45, 0.7, 0.05, 0.02), M.panel, 0, 0.4, 0.33);
+  instanced(kt, rb(0.06, 0.73, 0.06, 0.01), M.dark, [[-0.68, 0.365, -0.3], [0.68, 0.365, -0.3], [-0.68, 0.365, 0.3], [0.68, 0.365, 0.3]]);
+  mesh(kt, rb(0.56, 0.34, 0.03, 0.01), M.black, 0.05, 1.08, 0.2, { rx: -0.08 });
+  mesh(kt, new THREE.PlaneGeometry(0.52, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.68, 0.85) }), 0.05, 1.08, 0.183, { ry: Math.PI, rx: 0.08, noCast: true });
+  mesh(kt, rb(0.05, 0.2, 0.05, 0.01), M.black, 0.05, 0.88, 0.22); mesh(kt, rb(0.2, 0.015, 0.14, 0.005), M.black, 0.05, 0.795, 0.22);
+  mesh(kt, rb(0.44, 0.02, 0.15, 0.005), M.black, 0.0, 0.8, -0.08);
+  mesh(kt, rb(0.3, 0.012, 0.4, 0.004), M.paper, 0.5, 0.795, 0.0, { ry: 0.2 });
+  chair(kt, 0, -0.62, 0);
+  // Jabrlanuvchi va fuqaroviy da'vogar vakili: prokuror ortidagi o'rindiq
+  const vc = new THREE.Group(); vc.position.set(-5.5, 0, 1.0); vc.rotation.y = 2.36; room.add(vc);
+  chair(vc, 0, 0, 0);
+  function chair(par, x, z, ry) {
+    const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = ry; par.add(c);
+    mesh(c, rb(0.5, 0.07, 0.48, 0.02), M.leather, 0, 0.47, 0);
+    mesh(c, rb(0.5, 0.55, 0.06, 0.02), M.leather, 0, 0.78, -0.22);
+    instanced(c, rb(0.04, 0.45, 0.04, 0.01), M.dark, [[-0.21, 0.225, -0.2], [0.21, 0.225, -0.2], [-0.21, 0.225, 0.2], [0.21, 0.225, 0.2]]);
+  }
+
   return { room, M, glowT };
 }
 
@@ -395,6 +416,12 @@ export function buildPeople(scene) {
   // Himoyachi (siz) — to'q kostyum, qizg'ish galstuk
   const Y = person({ cloth: 0x26231f, pants: 0x1f1c19, skin: 0xd6a57e, hair: 0x241811, armX: -0.45, elbow: -0.5, label: 'Himoyachi (siz)', extra: suitFront(0x7a1f22) });
   Y.g.position.set(3.3, 0, 1.25); faceTo(Y, -0.3, -4.5); scene.add(Y.g); figs.you = Y;
+
+  // Kotib va jabrlanuvchi vakili (gapirmaydi, realistik model yuklanguncha oddiy figura)
+  const S = person({ cloth: 0x2a2f3a, pants: 0x22252c, skin: 0xe0b48f, hair: 0x2a1a12, armX: -0.9, elbow: -0.9, label: 'Sud majlisi kotibi' });
+  const kr = Math.PI / 2 - 0.35; S.g.rotation.y = kr; S.g.position.set(-5.9 - 0.62 * Math.sin(kr), 0, -3.7 - 0.62 * Math.cos(kr)); scene.add(S.g); figs.sec = S;
+  const Vv = person({ cloth: 0x4a5560, pants: 0x262b33, skin: 0xd2a27a, hair: 0x1a120c, armX: -0.6, elbow: -0.7, label: 'Jabrlanuvchi, fuqaroviy da\'vogar vakili' });
+  Vv.g.position.set(-5.5, 0, 1.0); Vv.g.rotation.y = 2.36; scene.add(Vv.g); figs.vic = Vv;
 
   // Bolg'a
   const dk = mat(0x2b1a0e, 0.4), br = mat(0xd2a74e, 0.3, 0.85);
