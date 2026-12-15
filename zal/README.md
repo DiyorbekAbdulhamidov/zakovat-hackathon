@@ -9,7 +9,8 @@ Zakovat Hackaton, «Suvoriylar» jamoasi (T039), 2-yo'nalish: «Raqamli davlat, 
 Saralash bosqichida majlis faqat matnli chat ko'rinishida edi (`matn.html`, repozitoriy ildizidagi `majlis.html`). Bu versiyada xuddi shu majlis 3D zalda o'tadi:
 
 - sayt Next.js + Tailwind CSS da, 3D sahna three.js + React Three Fiber da;
-- zal (yog'och panelli devorlar, parket, deraza nurlari, chiroqlar), 4 personaj va himoyachi (siz) three.js primitivlari va `<canvas>` teksturalaridan yasalgan, tashqi model yoki rasm yo'q;
+- zal (yog'och panelli devorlar, parket, deraza nurlari, chiroqlar) three.js primitivlari va `<canvas>` teksturalaridan yasalgan;
+- personajlar realistik: Microsoft Rocketbox ochiq kutubxonasidan (MIT) 5 ta odam modeli; poza, bosh burilishi, jag' (gapirish) va qo'l harakati kodda skelet orqali beriladi. Modellar yuklanguncha oddiy primitiv figuralar ko'rinadi;
 - yorug'lik: PBR materiallar, protsedural muhit yorug'ligi, kompyuterda yumshoq soyalar va bloom, telefonda yengil rejim;
 - kim gapirsa, kamera unga buriladi, personaj gapiradi (bosh va og'iz harakati), ustida ism yorlig'i chiqadi;
 - sudya qaror e'lon qilganda bolg'a uriladi, tovush WebAudio bilan sintez qilinadi;
@@ -29,7 +30,9 @@ zal/
   components/Stage3D.jsx 3D sahna (React Three Fiber): kamera, yorug'lik, animatsiya
   lib/majlis.js         majlis oqimi (matnli versiyadan ko'chirilgan) va holat
   lib/court3d.js        zal, mebel, personajlar, protsedural teksturalar
+  lib/avatars.js        Rocketbox modellarini yuklash, poza va animatsiya
   lib/sound.js          bolg'a tovushi (WebAudio sintezi)
+  public/models/        Rocketbox modellari (FBX + kichraytirilgan teksturalar)
   pages/api/ai.js       Vercel funksiyasi: sudya, guvoh, baholovchi rollari va anonim log
   public/matn.html      matnli versiya, zaxira (WebGL bo'lmasa shu yerga o'tkaziladi)
 ```

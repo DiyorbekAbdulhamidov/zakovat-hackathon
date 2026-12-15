@@ -1,6 +1,6 @@
 # Uchinchi tomon litsenziyalari
 
-Loyihada quyidagi ochiq litsenziyali (MIT) npm kutubxonalari ishlatilgan. Ular bilan birga keladigan ichki bog'liqliklar ro'yxati va versiyalari `package-lock.json` da. Boshqa barcha narsa (3D zal, personajlar, teksturalar, tovushlar) shu repozitoriydagi kod bilan yaratilgan: three.js primitivlari, `<canvas>` orqali chizilgan teksturalar va WebAudio sintezi. Tashqi 3D model, rasm, musiqa yoki shrift fayllari yo'q.
+Loyihada quyidagi ochiq litsenziyali (MIT) npm kutubxonalari ishlatilgan. Ular bilan birga keladigan ichki bog'liqliklar ro'yxati va versiyalari `package-lock.json` da. Bitta tashqi asset to'plami ishlatilgan: Microsoft Rocketbox odam modellari (MIT, pastda). Boshqa barcha narsa (3D zal, mebel, teksturalar, tovushlar) shu repozitoriydagi kod bilan yaratilgan: three.js primitivlari, `<canvas>` orqali chizilgan teksturalar va WebAudio sintezi. Musiqa yoki shrift fayllari yo'q.
 
 ## three.js
 
@@ -127,6 +127,37 @@ SOFTWARE.
 MIT License
 
 Copyright (c) Tailwind Labs, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Microsoft Rocketbox Avatar Library (3D odam modellari)
+
+- Manba: https://github.com/microsoft/Microsoft-Rocketbox (`Assets/Avatars`)
+- Fayllar: `public/models/` — Business_Male_01 (himoyachi), Business_Male_02 (prokuror), Business_Male_03 (raislik qiluvchi), Male_Adult_08 (guvoh), Male_Adult_09 (sudlanuvchi).
+- O'zgartirishlar: FBX fayllar o'zgarishsiz; teksturalar (TGA) 512 px JPG va 256 px PNG ga kichraytirilgan, normal va specular teksturalar olinmagan. Poza va animatsiya brauzerda kod bilan beriladi.
+- Litsenziya: MIT
+
+```
+MIT License
+
+Copyright (c) 2020 Microsoft
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
