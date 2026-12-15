@@ -1,14 +1,17 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
-import { getState, subscribe, startMajlis, sendText, skipLine, setShowResult, findVoice, setVoice, STN } from '@/lib/majlis';
+import { getState, subscribe, startMajlis, sendText, skipLine, setShowResult, setVoice, STN, LEVELS } from '@/lib/majlis';
 
 const Stage3D = dynamic(() => import('./Stage3D'), { ssr: false, loading: () => <div className="absolute inset-0 grid place-items-center font-mono text-xs uppercase tracking-widest text-gold">Zal yuklanmoqda…</div> });
 
-const AI_NOTE = "Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas.";
+const AI_NOTE = "Sudya, prokuror va guvoh javoblarini AI (Gemini) yozadi, ovozini AI (Fish Audio) o'qiydi. Baho — AI tavsiyasi, yakuniy bahoni o'qituvchi tasdiqlaydi. To'qima o'quv ishi, real sud qarori emas.";
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const WHO_COLOR = { judge: 'text-gold', pros: 'text-[#E0776D]', wit: 'text-[#9CC1D9]', you: 'text-txt', def: 'text-[#C9C2B4]' };
-const TAG = { judge: 'Raislik qiluvchi', pros: 'Prokuror', wit: 'Guvoh · Jasur Aliyev', def: 'Sudlanuvchi · Karimov Sardor', you: 'Himoyachi (siz)' };
+const TAGS = {
+  himoya: { judge: 'Raislik qiluvchi', pros: 'Prokuror', wit: 'Guvoh · Jasur Aliyev', def: 'Sudlanuvchi · Karimov Sardor', you: 'Himoyachi (siz)' },
+  sud: { judge: 'Raislik qiluvchi', pros: 'Prokuror', wit: 'Guvoh · Jasur Aliyev', def: 'Sudlanuvchi (siz)', you: 'Himoyachi' }
+};
 const useMajlis = () => useSyncExternalStore(subscribe, getState, getState);
 
 function Btn({ cls = 'alt', className = '', ...p }) {
@@ -24,7 +27,6 @@ export default function Majlis() {
   const [text, setText] = useState('');
   const [caseOpen, setCaseOpen] = useState(false);
   const [bayOpen, setBayOpen] = useState(false);
-  const [voice, setVoiceUI] = useState({ has: false, on: false });
   const [fb, setFb] = useState(null); // {msg, stay}
   const [overlay, setOverlay] = useState(true);
   const [gl, setGl] = useState(null);
@@ -38,8 +40,6 @@ export default function Majlis() {
     const fit = () => { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); if (window.scrollY) window.scrollTo(0, 0); setOverlay(window.innerWidth > 820); };
     fit(); window.addEventListener('resize', fit);
     if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
-    const fv = () => setVoiceUI((v) => ({ ...v, has: !!findVoice() }));
-    fv(); if ('speechSynthesis' in window && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', fv);
     return () => { window.removeEventListener('resize', fit); if (window.visualViewport) { visualViewport.removeEventListener('resize', fit); visualViewport.removeEventListener('scroll', fit); } };
   }, []);
   useEffect(() => { if (bayOpen && bayRef.current) bayRef.current.scrollTop = bayRef.current.scrollHeight; }, [bayOpen]);
@@ -47,6 +47,7 @@ export default function Majlis() {
   const submit = () => { if (sendText(text)) { setText(''); inpRef.current && inpRef.current.blur(); } };
   const turn = s.inputOn && s.started;
   const kb = (on) => document.body.classList.toggle('kb', on);
+  const TAG = TAGS[s.role] || TAGS.himoya;
 
   return (
     <div className="fixed inset-x-0 top-0 flex h-[var(--appH,100dvh)] flex-col">
@@ -59,8 +60,9 @@ export default function Majlis() {
               <span key={r} className={`grid h-6 min-w-[26px] place-items-center rounded-md border font-mono text-[11px] font-semibold max-md:h-[22px] max-md:min-w-[22px] max-md:text-[10px] ${i === s.stage ? 'border-gold bg-gold text-ink' : i < s.stage ? 'border-[#6a6256] text-txt' : 'border-line text-[#7F786B]'}`}>{r}</span>
             ))}
           </div>
-          <span className="truncate text-sm text-mute max-md:hidden">{s.stage >= 0 ? ROMAN[s.stage] + ' · ' + STN[s.stage] : 'Majlis hali boshlanmadi'}</span>
+          <span className="truncate text-sm text-mute max-md:hidden">{s.stage >= 0 ? ROMAN[s.stage] + ' · ' + STN(s.role)[s.stage] : 'Majlis hali boshlanmadi'}</span>
         </div>
+        {s.started && <span className="flex-none rounded-md border border-line px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-wider text-[#CFC6B5] max-md:hidden">{s.role === 'sud' ? 'Sudlanuvchi' : 'Himoyachi'} · {LEVELS[s.level].name}</span>}
         <span className="flex-none font-mono text-[15px] text-gold" aria-label="Vaqt">{s.timer}</span>
       </header>
 
@@ -83,7 +85,9 @@ export default function Majlis() {
               <p>Ayblov: «Texnodunyo» do&apos;konidan 5 400 000 so&apos;mlik noutbukni o&apos;g&apos;irlash. Voqea kech soat 19:40 da.</p>
               <p>Kamerada odamning yuzi ko&apos;rinmaydi. Yagona guvoh — sotuvchi Jasur Aliyev, u sudlanuvchini politsiya ko&apos;rsatgan fotosuratdan «o&apos;xshaydi» deb tanigan.</p>
               <p>Sudlanuvchi aybiga iqror emas. Noutbuk unda topilmagan.</p>
-              <div className="rounded-lg border border-line px-2.5 py-2">Sizning rolingiz: <b className="text-gold">himoyachi</b>. Maqsad — sudlanuvchining huquqlarini himoya qilish.</div>
+              {s.role === 'sud'
+                ? <div className="rounded-lg border border-line px-2.5 py-2">Sizning rolingiz: <b className="text-gold">sudlanuvchi</b> (teskari rol). Siz aybsizsiz: o&apos;sha kuni 19:40 da sport zalda bo&apos;lgansiz. Aybni isbotlash — prokuror vazifasi.</div>
+                : <div className="rounded-lg border border-line px-2.5 py-2">Sizning rolingiz: <b className="text-gold">himoyachi</b>. Maqsad — sudlanuvchining huquqlarini himoya qilish.</div>}
             </div>
           )}
         </div>
@@ -94,7 +98,8 @@ export default function Majlis() {
         <div onClick={skipLine} title="Matnni tezlatish uchun bosing" className="min-h-16 flex-auto cursor-pointer overflow-y-auto px-4 pb-1.5 pt-2.5 max-md:px-3.5 max-md:pt-2">
           <div className="mb-1 flex items-center gap-2">
             <span className={`min-w-0 flex-1 truncate font-mono text-xs font-semibold uppercase tracking-wider ${WHO_COLOR[s.whoCls] || 'text-gold'}`}>{s.who}</span>
-            {voice.has && <Btn className="text-[13px] px-3" aria-pressed={voice.on} onClick={(e) => { e.stopPropagation(); const on = setVoice(!voice.on); setVoiceUI({ ...voice, on }); }}>{voice.on ? 'Ovoz: yoqiq' : 'Ovoz'}</Btn>}
+            {s.speaking && <span className="flex items-end gap-[3px]" aria-hidden="true">{[0, 1, 2, 3].map((i) => <span key={i} className="w-[3px] animate-pulse rounded-full bg-gold" style={{ height: 6 + ((i * 5) % 9), animationDelay: i * 120 + 'ms' }} />)}</span>}
+            <Btn className="text-[13px] px-3" aria-pressed={s.voiceOn} onClick={(e) => { e.stopPropagation(); setVoice(!s.voiceOn); }}>{s.voiceOn ? 'Ovoz: yoqiq' : "Ovoz: o'chiq"}</Btn>
             <Btn className="text-[13px] px-3" onClick={(e) => { e.stopPropagation(); setBayOpen(true); }}>Bayonnoma</Btn>
           </div>
           <div aria-live="polite" className="min-h-[2.9em] whitespace-pre-wrap font-serif text-[19px] leading-snug max-md:min-h-0 max-md:text-[17px]">{s.line}</div>
@@ -118,28 +123,8 @@ export default function Majlis() {
         </div>
       </section>
 
-      {/* Kirish oynasi */}
-      {!s.started && !fb && (
-        <Modal labelledBy="introT">
-          <span className="font-mono text-[11px] uppercase tracking-widest text-gold">Sud majlisi trenajyori · to&apos;qima o&apos;quv ishi</span>
-          <h1 id="introT" className="my-2 font-serif text-[32px] leading-tight max-md:text-[26px]">«Davlat — Karimov Sardor»</h1>
-          <p className="mb-3 text-[15px] text-[#CFC6B5]">Siz — <b className="text-gold">himoyachisiz</b>. «Texnodunyo» do&apos;konidan noutbuk o&apos;g&apos;irlangan. Yagona guvoh sudlanuvchini fotosuratdan «o&apos;xshaydi» deb tanigan, kamerada yuz ko&apos;rinmaydi.</p>
-          <ul className="mb-3 divide-y divide-line border-y border-line text-sm text-[#CFC6B5]">
-            <li className="py-1.5"><b className="text-txt">Raislik qiluvchi</b> — markazda, qora mantiyada</li>
-            <li className="py-1.5"><b className="text-txt">Prokuror</b> — chap stolda, to&apos;q ko&apos;k formada</li>
-            <li className="py-1.5"><b className="text-txt">Guvoh Jasur Aliyev</b> — guvoh minbarida, do&apos;kon sotuvchisi</li>
-            <li className="py-1.5"><b className="text-txt">Sudlanuvchi Karimov Sardor</b> — o&apos;ngda, o&apos;rindiqda</li>
-            <li className="py-1.5"><b className="text-txt">Siz</b> — o&apos;ng stolda, himoyachi</li>
-          </ul>
-          <ol className="mb-4 space-y-1.5 text-sm text-[#CFC6B5]">
-            {['Majlis 5 bosqichdan iborat, taxminan 10 daqiqa davom etadi.', "Pastdagi sariq nuqtali ko'rsatma har doim nima qilishni aytadi.", 'Javobni yozib «Yuborish»ni bosing yoki tayyor tugmalardan birini tanlang.', "Matnni tezlatish uchun dialog oynasiga bosing. Zalni ko'rish uchun sahnani sudrang."].map((t, i) => (
-              <li key={i} className="flex gap-2.5"><span className="grid size-[22px] flex-none place-items-center rounded-full bg-gold font-mono text-xs font-bold text-ink">{i + 1}</span>{t}</li>
-            ))}
-          </ol>
-          <div className="flex flex-wrap gap-2"><Btn cls="gold" onClick={startMajlis}>Majlisni boshlash</Btn><a href="/matn.html" className="inline-flex min-h-11 items-center rounded-xl border border-[#6a6256] px-4 text-[15px] font-semibold text-txt no-underline">Matnli versiya</a></div>
-          <p className="mt-3.5 border-t border-line pt-2.5 text-[12.5px] text-[#9A9284]">{AI_NOTE}</p>
-        </Modal>
-      )}
+      {/* Kirish oynasi: rol, daraja, ovoz */}
+      {!s.started && !fb && <Intro />}
 
       {/* Bayonnoma */}
       {bayOpen && (
@@ -155,7 +140,7 @@ export default function Majlis() {
       {/* Natija */}
       {s.result && s.showResult && (
         <Modal labelledBy="resT">
-          <span className="font-mono text-[11px] uppercase tracking-widest text-gold">Majlis yakunlandi</span>
+          <span className="font-mono text-[11px] uppercase tracking-widest text-gold">Majlis yakunlandi · {s.result.role === 'sud' ? 'Sudlanuvchi (teskari rol)' : 'Himoyachi'} · {s.result.level}</span>
           <h2 id="resT" className="mb-3 mt-1 font-serif text-[26px]">Natija va baho</h2>
           <div className="flex items-end justify-between gap-3 border-b border-line pb-3">
             <div className="font-serif text-[64px] leading-[.9]">{s.result.total}<small className="text-[26px] text-[#8E8678]"> / 10</small></div>
@@ -198,11 +183,100 @@ export default function Majlis() {
   );
 }
 
-function Modal({ children, labelledBy, onBackdrop, sheetRef, role = 'dialog' }) {
+const ROLE_CARDS = [
+  { id: 'himoya', title: 'Himoyachi', tag: 'Asosiy rol', text: "Prokuror tuzog'iga e'tiroz bildiring, guvohni so'roq qiling, himoya nutqini so'zlang.", icon: 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z' },
+  { id: 'sud', title: 'Sudlanuvchi', tag: 'Yangi · Teskari rol', text: "Nohaq ayblangan odam o'rnida turing: huquqlaringizni qo'llang, bosimga bardosh bering, oxirgi so'zni ayting.", icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0' }
+];
+const LEVEL_CARDS = [
+  { id: 'oson', sub: "Maslahatlar va tayyor tugmalar · 6 savol" },
+  { id: 'orta', sub: "Qisqa ko'rsatmalar · 5 savol" },
+  { id: 'qiyin', sub: "Ko'rsatmasiz, qat'iy sudya · 3 savol" }
+];
+
+function Intro() {
+  const [role, setRole] = useState('himoya');
+  const [level, setLevel] = useState('orta');
+  const [voiceOn, setVoiceOn] = useState(true);
+  const go = () => { setVoice(voiceOn); startMajlis({ role, level }); };
+  return (
+    <Modal labelledBy="introT" wide>
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-mono text-[11px] uppercase tracking-widest text-gold">Sud majlisi trenajyori · to&apos;qima o&apos;quv ishi</span>
+        <span className="font-mono text-[11px] text-[#7F786B] max-md:hidden">~10 daqiqa · 5 bosqich</span>
+      </div>
+      <h1 id="introT" className="mb-1.5 mt-2 font-serif text-[34px] leading-tight max-md:text-[26px]">«Davlat — Karimov Sardor»</h1>
+      <p className="mb-4 text-[15px] leading-relaxed text-[#CFC6B5] max-sm:text-[13.5px] max-sm:leading-snug">«Texnodunyo» do&apos;konidan 5,4 mln so&apos;mlik noutbuk o&apos;g&apos;irlangan. Kamerada yuz ko&apos;rinmaydi, yagona guvoh sudlanuvchini fotosuratdan «o&apos;xshaydi» deb tanigan, noutbuk topilmagan.</p>
+
+      <Step n="1" t="Rolni tanlang" />
+      <div className="mb-4 grid grid-cols-2 gap-2.5 max-sm:grid-cols-1" role="radiogroup" aria-label="Rol">
+        {ROLE_CARDS.map((r) => {
+          const on = role === r.id;
+          return (
+            <button key={r.id} role="radio" aria-checked={on} onClick={() => setRole(r.id)}
+              className={`group relative rounded-2xl border p-3.5 text-left transition ${on ? 'border-gold bg-[#2a2216] shadow-[0_0_0_3px_rgba(217,164,74,.15)]' : 'border-line bg-[#141210] hover:border-[#6a6256]'}`}>
+              <div className="mb-1.5 flex items-center gap-2.5">
+                <span className={`grid size-9 place-items-center rounded-xl ${on ? 'bg-gold text-ink' : 'bg-[#25221d] text-gold'}`}>
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={r.icon} /></svg>
+                </span>
+                <div className="min-w-0">
+                  <div className="font-serif text-[21px] leading-none text-txt">{r.title}</div>
+                  <div className={`mt-1 font-mono text-[10px] uppercase tracking-wider ${r.id === 'sud' ? 'text-[#7FD1A8]' : 'text-[#9A9284]'}`}>{r.tag}</div>
+                </div>
+                <span className={`ml-auto size-4 rounded-full border-2 ${on ? 'border-gold bg-gold shadow-[inset_0_0_0_3px_#2a2216]' : 'border-[#6a6256]'}`} />
+              </div>
+              <p className="text-[13.5px] leading-snug text-[#CFC6B5]">{r.text}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <Step n="2" t="Darajani tanlang" />
+      <div className="mb-4 grid grid-cols-3 gap-2 max-sm:gap-1.5" role="radiogroup" aria-label="Daraja">
+        {LEVEL_CARDS.map((l, i) => {
+          const on = level === l.id;
+          return (
+            <button key={l.id} role="radio" aria-checked={on} onClick={() => setLevel(l.id)}
+              className={`rounded-xl border px-3 py-2.5 text-left transition max-sm:px-2 max-sm:py-2 ${on ? 'border-gold bg-[#2a2216]' : 'border-line bg-[#141210] hover:border-[#6a6256]'}`}>
+              <div className="flex items-center gap-2">
+                <span className="flex gap-0.5">{[0, 1, 2].map((k) => <span key={k} className={`h-3 w-1.5 rounded-sm ${k <= i ? (on ? 'bg-gold' : 'bg-[#8E8678]') : 'bg-[#3a362f]'}`} />)}</span>
+                <b className={`text-[15px] font-semibold ${on ? 'text-gold' : 'text-txt'}`}>{LEVELS[l.id].name}</b>
+              </div>
+              <div className="mt-1 text-[12.5px] leading-snug text-[#9A9284] max-sm:text-[11px]">{l.sub}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-[#141210] px-3.5 py-2.5 text-[13.5px] text-[#CFC6B5]">
+        <label className="flex cursor-pointer items-center gap-2.5">
+          <span className={`relative h-6 w-10 rounded-full transition ${voiceOn ? 'bg-gold' : 'bg-[#3a362f]'}`}>
+            <span className={`absolute top-0.5 size-5 rounded-full bg-[#121110] transition-all ${voiceOn ? 'left-[18px]' : 'left-0.5'}`} />
+          </span>
+          <input type="checkbox" className="sr-only" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} />
+          <b className="font-semibold text-txt">O&apos;zbekcha ovoz</b>
+        </label>
+        <span className="text-[#9A9284] max-sm:hidden">sudya, prokuror va guvoh gaplarini ovoz chiqarib o&apos;qiydi</span>
+      </div>
+
+      <div className="mb-3 text-[13px] text-[#9A9284] max-sm:hidden">Pastdagi <span className="text-gold">sariq nuqtali</span> ko&apos;rsatma har doim nima qilishni aytadi. Dialogga bosing — matn tezlashadi, sahnani sudrang — zalni aylanib ko&apos;rasiz.</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Btn cls="gold" className="px-6 text-[16px]" onClick={go}>Majlisni boshlash →</Btn>
+        <a href="/matn.html" className="inline-flex min-h-11 items-center rounded-xl border border-[#6a6256] px-4 text-[15px] font-semibold text-txt no-underline">Matnli versiya</a>
+      </div>
+      <p className="mt-3.5 border-t border-line pt-2.5 text-[12.5px] text-[#9A9284]">{AI_NOTE}</p>
+    </Modal>
+  );
+}
+
+function Step({ n, t }) {
+  return <div className="mb-2 flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-widest text-[#CFC6B5]"><span className="grid size-5 place-items-center rounded-full bg-gold text-[11px] text-ink">{n}</span>{t}</div>;
+}
+
+function Modal({ children, labelledBy, onBackdrop, sheetRef, role = 'dialog', wide }) {
   return (
     <div role={role} aria-modal="true" aria-labelledby={labelledBy} onClick={(e) => { if (e.target === e.currentTarget && onBackdrop) onBackdrop(); }}
       className="fixed inset-x-0 top-0 z-20 flex h-[var(--appH,100dvh)] items-center justify-center bg-[#080706]/80 p-3.5 backdrop-blur-[2px]">
-      <div ref={sheetRef} className="max-h-full w-full max-w-[640px] overflow-auto rounded-2xl border border-line bg-[#1A1815] p-5 shadow-2xl max-md:p-4">{children}</div>
+      <div ref={sheetRef} className={`max-h-full w-full ${wide ? 'max-w-[760px]' : 'max-w-[640px]'} overflow-auto rounded-2xl border border-line bg-[#1A1815] p-5 shadow-2xl max-md:p-4`}>{children}</div>
     </div>
   );
 }
