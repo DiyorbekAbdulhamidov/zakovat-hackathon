@@ -64,7 +64,7 @@ async function callGateway(system, user, req) {
   return j.choices && j.choices[0] && j.choices[0].message.content;
 }
 
-module.exports = async (req, res) => {
+export default async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ ok: false }); return; }
   const b = req.body || {};
   const role = String(b.role || '');
