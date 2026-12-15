@@ -8,7 +8,9 @@ Zakovat Hackaton, «Suvoriylar» jamoasi (T039), 2-yo'nalish: «Raqamli davlat, 
 
 Saralash bosqichida majlis faqat matnli chat ko'rinishida edi (`matn.html`, repozitoriy ildizidagi `majlis.html`). Bu versiyada xuddi shu majlis 3D zalda o'tadi:
 
-- zal, 4 personaj va himoyachi (siz) three.js primitivlaridan yasalgan;
+- sayt Next.js + Tailwind CSS da, 3D sahna three.js + React Three Fiber da;
+- zal (yog'och panelli devorlar, parket, deraza nurlari, chiroqlar), 4 personaj va himoyachi (siz) three.js primitivlari va `<canvas>` teksturalaridan yasalgan, tashqi model yoki rasm yo'q;
+- yorug'lik: PBR materiallar, protsedural muhit yorug'ligi, kompyuterda yumshoq soyalar va bloom, telefonda yengil rejim;
 - kim gapirsa, kamera unga buriladi, personaj gapiradi (bosh va og'iz harakati), ustida ism yorlig'i chiqadi;
 - sudya qaror e'lon qilganda bolg'a uriladi, tovush WebAudio bilan sintez qilinadi;
 - pastda dialog oynasi (typewriter), «Bayonnoma», «Ish materiallari» kartasi va natija paneli;
@@ -22,11 +24,14 @@ Majlis mantig'i `majlis.html` bilan bir xil: 5 bosqich, prokurorning yo'naltiruv
 
 ```
 zal/
-  index.html                  3D versiya (HTML + CSS + three.js moduli)
-  matn.html                   matnli versiya, zaxira (WebGL bo'lmasa shu yerga o'tkaziladi)
-  api/ai.js                   Vercel funksiyasi: sudya, guvoh, baholovchi rollari va anonim log
-  vendor/three.module.min.js  three.js (MIT), CDN'siz
-  vercel.json                 {"cleanUrls": true}
+  app/                  Next.js sahifa (layout, globals.css — Tailwind)
+  components/Majlis.jsx UI: yuqori panel, dialog, tugmalar, kirish/bayonnoma/natija oynalari
+  components/Stage3D.jsx 3D sahna (React Three Fiber): kamera, yorug'lik, animatsiya
+  lib/majlis.js         majlis oqimi (matnli versiyadan ko'chirilgan) va holat
+  lib/court3d.js        zal, mebel, personajlar, protsedural teksturalar
+  lib/sound.js          bolg'a tovushi (WebAudio sintezi)
+  pages/api/ai.js       Vercel funksiyasi: sudya, guvoh, baholovchi rollari va anonim log
+  public/matn.html      matnli versiya, zaxira (WebGL bo'lmasa shu yerga o'tkaziladi)
 ```
 
 ## Backend qanday ishlaydi
@@ -43,10 +48,11 @@ Sirlar (API kalitlar) kodda ham, repozitoriyda ham yo'q: faqat Vercel muhit o'zg
 
 ```bash
 cd zal
-npx vercel dev
+npm install
+npm run dev      # http://localhost:5178
 ```
 
-AI kalitisiz oddiy statik server (`python3 -m http.server`) ham ishlaydi: bunda majlis zaxira javoblar bilan o'tadi.
+AI uchun `vercel link` va `vercel env pull` (OIDC token) yoki `GEMINI_API_KEY` muhit o'zgaruvchisi kerak. Ularsiz majlis zaxira javoblar bilan o'tadi.
 
 Deploy: `zal/` papkasidan `vercel --prod` (Vercel loyihasi `casecraft-zal`).
 
@@ -62,7 +68,7 @@ Nizomning 13-bandi bo'yicha qaysi SI vositasi nima uchun ishlatilgani:
 
 | Vosita | Nima uchun |
 |---|---|
-| Claude Code (Anthropic) | Kod yozish: 3D sahna, personajlar, UI, majlis oqimini 3D'ga ko'chirish, README va hujjatlar. Commitlarda `Co-Authored-By: Claude` qatori bor. |
+| Claude Code (Anthropic) | Kod yozish: Next.js/Tailwind UI, 3D sahna, personajlar, majlis oqimini 3D'ga ko'chirish, README va hujjatlar. Commitlarda `Co-Authored-By: Claude` qatori bor. |
 | Gemini 2.5 Flash (Vercel AI Gateway orqali) | Mahsulot ichida: sudya va guvoh javoblari hamda baho tavsiyasi. Prokuror gaplari kodda oldindan yozilgan. |
 
 Majlis ssenariysi, to'qima ish, baholash mezonlari va promptlar saralash bosqichidagi matnli versiyadan o'zgarishsiz olingan.
